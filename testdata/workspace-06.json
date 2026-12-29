@@ -1,0 +1,16 @@
+{
+  "allowCLI": true, "focus": "S2", "theme": "light", "lastPlan": "demo",
+  "projects": ["样例"], "modules": {"样例":["提醒"]}, "links":{"样例":[]},
+  "plans":[{"id":"demo","project":"样例","title":"接续","goal":"找回工作","cursor":"S2","start":"B",
+    "phases":[{"code":"B","title":"验证","steps":[
+      {"code":"B1","priority":"P0","title":"准备","taskId":"S1"},
+      {"code":"B2","priority":"P1","title":"恢复","taskId":"S2"}]}]}],
+  "tasks":[
+    {"id":"S1","project":"样例","title":"准备","status":"已完成","agent":"我","date":10,"modules":[],"deps":[],"note":"已验收","next":""},
+    {"id":"S2","project":"样例","title":"恢复","status":"进行中","agent":"甲","date":20,"modules":["提醒"],"deps":["S1"],"note":"旧进展","next":"重开",
+     "evidence":[{"module":"提醒","revision":"A","environment":"实机","proof":"样例依据","agent":"甲","at":19}],
+     "extension":{"keep":9007199254740993}}
+  ],
+  "logs":[{"id":"S1","title":"准备","action":"我 · 已完成","date":10}],
+  "extra":{"future":true}
+}

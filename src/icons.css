@@ -1,0 +1,43 @@
+/* Content icons only. Keep chrome, controls and text neutral. */
+.app {
+  --icon-focus: #2569d9;
+  --icon-route: #008477;
+  --icon-review: #c06308;
+  --icon-list: #258249;
+  --icon-hold: #b64e41;
+}
+.app.dark {
+  --icon-focus: #83b5ff;
+  --icon-route: #55d4c0;
+  --icon-review: #ffb660;
+  --icon-list: #79d497;
+  --icon-hold: #ff998c;
+}
+.app .workHome [data-section=current] { --group-icon: var(--icon-focus) }
+.app .workHome [data-section=waiting] { --group-icon: var(--icon-review) }
+.app .workHome [data-section=owed] { --group-icon: var(--icon-list) }
+.app .workHome [data-section=blocked] { --group-icon: var(--icon-hold) }
+.app .workHome .homeHead h2 > svg.lucide,
+.app .workHome .role > svg.lucide { color:var(--group-icon); stroke-width:2.1 }
+.app .workHome .homeHead h2 > svg.lucide { width:19px; height:19px }
+.app .workHome .role > svg.lucide { width:17px; height:17px }
+.app .workHome .role > svg.lucide-git-branch-icon,
+.app .overview .leadLine > span > svg,
+.app .overviewSummary .lucide-route-icon,
+.app .rInspect h2 > svg.lucide-bookmark-icon { color:var(--icon-route) }
+.app .workHome .role > svg.lucide-zap-icon,
+.app .hubTitle h2 > .lucide-inbox-icon,
+.app .overview .fork > div:nth-child(3) .lucide-git-branch-icon,
+.app .mapline button[data-module-slot="2"] svg { color:var(--icon-review) }
+.app .hubTitle :is(h2,h3) > .lucide-list-checks-icon { color:var(--icon-list) }
+.app .hubTitle h2 > :is(.lucide-folder-icon,.lucide-folders-icon,.lucide-file-text-icon),
+.app .projectLine .lucide-folder-icon,
+.app .overview .fork > div:first-child .lucide-git-branch-icon,
+.app .mapline button[data-module-slot="0"] svg { color:var(--icon-focus) }
+.app .hubTitle h3 > .lucide-network-icon, .app .atlas h2 > .lucide-network-icon,
+.app .overview .fork > div:nth-child(2) .lucide-git-branch-icon,
+.app .mapline button[data-module-slot="1"] svg,
+.app .connections summary > .lucide-waypoints-icon { color:var(--icon-route) }
+.app .hubTitle :is(h2,h3) > svg.lucide { width:19px; height:19px; flex:none }
+.app .overview .fork button:first-child > svg.lucide, .app .mapline button > svg.lucide,
+.app .overview .leadLine > span > svg.lucide { width:17px; height:17px; flex:none }

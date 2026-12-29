@@ -1,0 +1,95 @@
+{
+  "allowCLI": true,
+  "allowTasks": true,
+  "focus": "PB-1",
+  "projects": [
+    "PlanBuoy",
+    "Atlas"
+  ],
+  "modules": {
+    "PlanBuoy": [],
+    "Atlas": []
+  },
+  "links": {
+    "PlanBuoy": [],
+    "Atlas": []
+  },
+  "theme": "system",
+  "logs": [],
+  "plans": [
+    {
+      "id": "side",
+      "project": "PlanBuoy",
+      "title": "入口讨论",
+      "goal": "恢复讨论",
+      "start": "A",
+      "cursor": "PB-1",
+      "phases": [
+        {
+          "code": "A",
+          "title": "讨论",
+          "steps": [
+            {
+              "code": "A1",
+              "priority": "P1",
+              "title": "讨论 Codex 侧栏",
+              "taskId": "PB-1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "PB-1",
+      "title": "讨论 Codex 侧栏",
+      "project": "PlanBuoy",
+      "date": 10,
+      "note": "已决定保留手动打开入口",
+      "next": "讨论侧栏收起时的提醒",
+      "status": "进行中",
+      "agent": "甲",
+      "modules": [],
+      "deps": [],
+      "intent": "只讨论",
+      "question": "侧栏收起后怎样提醒？",
+      "reference": "设计评审 · 三个入口"
+    },
+    {
+      "id": "UI-1",
+      "title": "详情页看不懂",
+      "project": "PlanBuoy",
+      "date": 20,
+      "note": "已收到截图",
+      "next": "确认哪里看不懂",
+      "status": "进行中",
+      "agent": "甲",
+      "modules": [],
+      "deps": [],
+      "intent": "只讨论"
+    },
+    {
+      "id": "SIDE-1",
+      "title": "核对导出样例",
+      "project": "Atlas",
+      "date": 30,
+      "note": "已准备样例",
+      "next": "复核导出内容",
+      "status": "进行中",
+      "agent": "甲",
+      "modules": [],
+      "deps": []
+    }
+  ],
+  "continuity": {
+    "projects": {
+      "PlanBuoy": "PB-1",
+      "Atlas": "SIDE-1"
+    },
+    "current": "UI-1",
+    "stack": [
+      "PB-1"
+    ]
+  }
+}
