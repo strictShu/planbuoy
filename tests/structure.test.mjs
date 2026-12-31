@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { reviewStructure, structure, structureRequest } from '../src/structure.ts'
+import { reviewStructure, structure, structureRequest } from '../src/features/structure/structure.ts'
 
 const empty = {text:'', offsets:{}}
 test('路径规范化、去重与纯换序保持原文', () => {
@@ -39,7 +39,7 @@ test('整理请求只包含对应语法及授权范围',()=>{
   }
 })
 
-import { linkNode, linkedNodes } from '../src/structure.ts'
+import { linkNode, linkedNodes } from '../src/features/structure/structure.ts'
 test('同层同名流程按前缀关联，分支合并或拆分时偏移跟随原路径',()=>{
   const old = {text:'甲 → 审核',offsets:{'[1,"审核"]':{x:7,y:19}}}
   const t = {project:'A',id:'T1'}
@@ -63,7 +63,7 @@ test('同层同名流程按前缀关联，分支合并或拆分时偏移跟随�
   assert.deepEqual(linkNode(linked,'A','process',path,t,false).nodeTasks,{})
 })
 
-import { renameNode, renameCapability } from '../src/structure.ts'
+import { renameNode, renameCapability } from '../src/features/structure/structure.ts'
 const key = (...parts) => JSON.stringify(parts)
 
 test('产品领域改名迁移子树、多任务、原始知识库名和偏移，仅影响所选分支',()=>{
@@ -114,4 +114,82 @@ test('自动全景仅保存别名，拒绝原名、显示名和过期选择冲�
   for(const name of ['甲','新甲','丙'])assert.throws(()=>renameCapability(model,groups,'乙','乙',name))
   assert.throws(()=>renameCapability(model,groups,'甲','甲','再改'))
   assert.deepEqual(renameCapability(model,groups,'甲','新甲','甲').aliases,{})
+})
+
+import { reviewMerge } from '../src/features/structure/structure.ts'
+test('完整子树唯一且同父时预选，支持撤销、改选、重开和重复导入',()=>{
+  const from=key('P','原名'), to=key('P','新名'), leaf=key('P','原名','资料')
+  const old={text:'原名 > 资料\n原名 > 任务\n其他 > 资料',
+    offsets:{[leaf]:{x:8,y:4}},sourceNames:{[from]:'首名',[leaf]:'首叶'},
+    nodeTasks:{[from]:['1','2'],[leaf]:['3']},aliases:{保持:'别名'}}
+  const input='新名 > 任务\n其他 > 资料\n新名 > 资料\n另一个 > 资料'
+  const original=structuredClone(old)
+  const out=reviewMerge(old,input,false,'P')
+  assert.equal(out.rows[0].suggestion,to)
+  assert.equal(out.rows[0].choice,to)
+  assert.equal(out.pending,false)
+  assert.equal(out.conflict,'')
+  assert.deepEqual(out.lost,[])
+  const dest=key('P','新名','资料')
+  assert.deepEqual(out.model.offsets,{[dest]:{x:8,y:4}})
+  assert.deepEqual(out.model.nodeTasks,{[to]:['1','2'],[dest]:['3']})
+  assert.deepEqual(out.model.sourceNames,{[to]:'首名',[dest]:'首叶'})
+  assert.equal(out.migration.get(leaf),dest)
+  const again=reviewMerge(JSON.parse(JSON.stringify(out.model)),input,false,'P')
+  assert.equal(again.changed,false)
+  assert.deepEqual(again.model,out.model)
+  assert.deepEqual(again.rows,[])
+  assert.equal(reviewMerge(old,input,false,'P',{[from]:''}).pending,true)
+  const other=key('P','另一个')
+  assert.deepEqual(reviewMerge(old,input,false,'P',{[from]:other}).model.nodeTasks[other],['1','2'])
+  assert.equal(reviewMerge(old,input,false,'P',{[from]:'delete'}).lost.length,2)
+  assert.deepEqual(old,original)
+})
+
+test('叶子单一增删不猜配，父子同时改名按原路径逐层选择，跨父或多对一拒绝',()=>{
+  const a=key('P','甲'),b=key('P','乙'),x=key('P','丙'),y=key('P','丁')
+  const leaf=key('P','甲','审核'),dest=key('P','丙','校验')
+  const old={text:'甲 > 审核\n乙 > 审核',offsets:{},nodeTasks:{[leaf]:['A'],[b]:['B']}}
+  const input='丙 > 校验\n丁 > 审核'
+  const read=choices=>reviewMerge(old,input,false,'P',choices)
+  assert.ok(read().rows.every(row=>!row.suggestion))
+  assert.ok(read({[a]:x,[b]:x}).conflict)
+  assert.ok(read({[a]:x,[leaf]:key('P','丁','审核')}).conflict)
+  const partial=read({[a]:x,[b]:y})
+  assert.equal(partial.pending,true)
+  assert.equal(partial.rows.find(row=>row.from===leaf).choice,'')
+  const mapped=read({[a]:x,[b]:y,[leaf]:dest})
+  assert.equal(mapped.conflict,'')
+  assert.deepEqual(mapped.model.nodeTasks,{[dest]:['A'],[y]:['B']})
+  assert.deepEqual(mapped.model.sourceNames,{[x]:'甲',[y]:'乙',[dest]:'审核'})
+  assert.deepEqual(reviewMerge(empty,input,false,'P').rows,[])
+  assert.equal(reviewMerge(old,'',false,'P').lost.length,2)
+})
+
+test('流程路径同名分支隔离，旧位置切换存储键，结构竞争与换父不能自动映射',()=>{
+  const left=key('甲','审核'),right=key('乙','审核')
+  const old={text:'甲 → 审核 → 结束\n乙 → 审核 → 结束',
+    offsets:{[left]:{x:3,y:6},[right]:{x:4,y:8}},nodeTasks:{[left]:['A'],[right]:['B']}}
+  const out=reviewMerge(old,'甲 → 复核 → 结束\n乙 → 审核 → 结束',true,'P')
+  assert.equal(out.rows[0].suggestion,key('甲','复核'))
+  assert.deepEqual(out.model.offsets,{[key(1,'复核')]:{x:3,y:6},[key(1,'审核')]:{x:4,y:8}})
+  assert.deepEqual(out.model.nodeTasks,{[key('甲','复核')]:['A'],[right]:['B']})
+  const multiple=reviewMerge(old,'甲 → 复核 → 结束\n甲 → 检查 → 结束\n乙 → 审核 → 结束',true,'P')
+  assert.equal(multiple.pending,true)
+  assert.equal(multiple.rows[0].suggestion,undefined)
+  const moved=reviewMerge(old,'甲 → 审核 → 结束\n甲 → 复核 → 结束',true,'P')
+  assert.deepEqual(moved.rows,[])
+  assert.deepEqual(moved.lost,[[right,['B']]])
+})
+
+test('700 行整图批量改名一次迁移，真实增删与改名分开计数',()=>{
+  const lines=prefix=>Array.from({length:700},(_,i)=>prefix+i+' > 子'+i).join('\n')
+  const old=key('P','旧699','子699'),dest=key('P','新699','子699')
+  const before={text:lines('旧'),nodeTasks:{[old]:['A','B']},offsets:{[old]:{x:9,y:10}}}
+  const review=reviewMerge(before,lines('新'),false,'P')
+  assert.equal(review.renamed,700)
+  assert.equal(review.added.length+review.removed.length,0)
+  assert.deepEqual(review.model.offsets[dest],before.offsets[old])
+  assert.deepEqual(review.model.nodeTasks[dest],['A','B'])
+  assert.equal(review.rows[0].options,review.rows[699].options)
 })

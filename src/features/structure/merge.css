@@ -1,0 +1,188 @@
+/* Keep the pasted paths, the preview and the review in the same reading order. */
+.app .modal.diagramDialog:not(.drawer) {
+  width: min(1060px, 94vw);
+  max-height: 92vh;
+  background: var(--bg);
+}
+.diagramDialog .mhead { flex: none; padding-block: 10px }
+.diagramDialog .diagramForm {
+  --gutter: 24px;
+  --removed: var(--icon-hold);
+  --retained: var(--icon-route);
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  column-gap: 22px;
+  row-gap: 12px;
+  padding: 12px var(--gutter) 0;
+  font-size: 13px;
+  scroll-padding: 12px 0 76px;
+}
+.diagramForm > * { grid-column: 1 / -1; min-width: 0 }
+.diagramForm > .diagramTools button { font-size: 13px }
+.diagramForm > label:first-of-type {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  line-height: 1.65;
+}
+.diagramForm > label textarea {
+  flex: auto;
+  height: clamp(82px, 15vh, 134px);
+  border-color: var(--stroke);
+  line-height: 1.65;
+  font-size: 13px;
+  padding: 8px 11px;
+}
+.diagramForm > label + p[role=alert] {
+  grid-column: 2;
+  align-self: center;
+  color: var(--removed);
+  border-color: currentColor;
+}
+.diagramForm > .diagramPreview {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  align-self: stretch;
+  display: grid;
+  min-height: 136px;
+  max-height: clamp(246px, 36vh, 340px);
+  align-items: center;
+  overscroll-behavior: contain;
+}
+.diagramForm .diagramPreview .structure { zoom: .88 }
+.diagramForm .diagramPreview .structure text { font-size: 14px }
+.diagramForm > .diagramDiff {
+  grid-column: 1;
+  margin: 0;
+  max-height: 12vh;
+  font-size: 12px;
+  color: var(--soft);
+  overscroll-behavior: contain;
+}
+.diagramDiff > strong {
+  display: inline-block;
+  padding: 0 12px 3px 0;
+  font-size: 13px;
+  color: var(--text);
+}
+.diagramDiff [data-change=removed] { color: var(--removed) }
+.diagramDiff [data-change=added], .diagramDiff [data-change=renamed] { color: var(--retained) }
+.diagramForm > .diagramTools:last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.diagramTools small { min-width: 0; line-height: 1.6 }
+.mergeReview { border-top: 1px solid var(--border); overflow-wrap: anywhere }
+.mergeHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 14px 0 8px;
+}
+.mergeHead strong { font-size: 14px }
+.mergeHead strong span { color: var(--icon-review) }
+.mergeHead:has(.mergePager) {
+  position: sticky;
+  z-index: 1;
+  top: -12px;
+  align-items: center;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.mergeReview:has(.mergePager) .mergeRow { scroll-margin-top: 94px }
+.mergePager { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums }
+.mergePager button { padding: 5px 8px; font-size: 12px }
+.mergePager [data-action=merge-pending] { border: 1px solid var(--stroke); font-weight: 550 }
+.mergeRow {
+  --indicator: var(--icon-review);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 5px 16px;
+  padding: 12px 4px 12px 16px;
+  border-top: 1px solid var(--border);
+  scroll-margin-block: 12px;
+}
+.mergeRow::before {
+  content: '';
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--indicator);
+}
+.mergeRow[data-state=mapped] { --indicator: var(--retained) }
+.mergeRow[data-state=delete] { --indicator: var(--removed) }
+.mergeRow:focus-within { background: var(--surface) }
+.mergeRow .mergeOrigin, .mergeRow .mergeChoice { margin: 0; min-width: 0 }
+.mergeChoice { display: flex; gap: 8px; align-items: center }
+.mergeChoice::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-right: 1.5px solid var(--indicator);
+  border-top: 1.5px solid var(--indicator);
+  transform: rotate(45deg);
+}
+.mergeChoice button { flex: none }
+.mergeOrigin strong, .mergeOrigin small { display: block }
+.mergeOrigin small { margin-top: 3px }
+.mergeChoice select {
+  min-width: 0;
+  margin: 0;
+  height: 34px;
+  padding: 5px 9px;
+  border-color: var(--stroke);
+  border-radius: 7px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.mergeRow .mergeReason {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.mergeRow[data-state=delete] .mergeReason { color: var(--removed) }
+.mergeRow button { font-size: 13px; padding: 6px 9px }
+.mergeRow [data-action=apply-suggestion] { color: var(--retained); border: 1px solid var(--stroke) }
+.diagramForm .lostLinks[role=alert] {
+  border: 0;
+  border-left: 3px solid var(--removed);
+  border-radius: 0;
+  margin: 0;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--removed) 6%, var(--bg));
+}
+.lostLinks strong { color: var(--removed) }
+.diagramForm .lostLinks p { margin: 4px 0; font-size: 13px; line-height: 1.6 }
+.diagramForm .lostLinks label { margin: 8px 0 0; display: flex; align-items: center; color: var(--text); cursor: pointer }
+.diagramForm .lostLinks input { flex: none; margin: 0 8px 0 0; accent-color: var(--removed); cursor: pointer }
+@media (max-width: 1020px), (max-height: 720px) {
+  .diagramDialog .diagramForm { --gutter: 18px; gap: 9px 16px; padding-top: 8px }
+  .diagramForm .diagramPreview .structure { zoom: .72 }
+  .diagramForm .diagramPreview .structure text { font-size: 15px }
+  .diagramForm > .diagramTools:last-child { padding-block: 9px }
+  .mergeHead { padding-block: 10px 6px }
+  .mergeHead:has(.mergePager) { top: -8px }
+  .mergeRow { padding-block: 9px; gap: 4px 10px }
+}
+@media (max-width: 760px) {
+  .diagramDialog .diagramForm { display: block }
+  .diagramForm > .diagramPreview, .diagramForm > .diagramDiff, .diagramForm > .diagramTools { margin-block: 10px }
+  .mergeRow { grid-template-columns: minmax(0, 1fr) }
+  .diagramTools { flex-wrap: wrap }
+}

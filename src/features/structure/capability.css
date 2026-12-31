@@ -1,0 +1,256 @@
+.capabilityMap {
+  --teal: var(--icon-route);
+  --wire: #b2c2ca;
+  --paper: #f7f9fa;
+  --dot: #dfe5e8;
+  --focus-fill: #e8f7f3;
+  --focus-stroke: #74bcae;
+  --lane-gap: clamp(35px, 5vw, 80px);
+  container-type: inline-size;
+  font-size: 13px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+:global(.app.dark .capabilityMap) {
+  --wire: #516569;
+  --paper: #1b2021;
+  --dot: #2b3435;
+  --focus-fill: #183833;
+  --focus-stroke: #388c7e;
+}
+.capHead, .capHead h3, .capName, .capSignal, .capCounts, .capKicker, .capItem, .capRefs, .capRefs span, .capSource {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.capHead { min-height: 48px; gap: 12px; flex-wrap: wrap }
+.capHead h3 { color: var(--text); font-size: 15px; font-weight: 600 }
+.capHead h3 svg, .capKicker svg { color: var(--teal) }
+.capHead span { font-size: 12px; color: var(--muted) }
+.capHead button:first-of-type, .capList { margin-left: auto }
+.capabilityMap button { padding: 6px; font-size: 13px }
+.capDiagram {
+  background: radial-gradient(var(--dot) .75px, transparent .95px) center / 14px 14px, var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px clamp(16px, 3cqw, 36px) 20px;
+}
+.capLanes {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr 1fr;
+  gap: var(--lane-gap);
+}
+.capLane { min-width: 0; --tone: var(--icon-focus) }
+.capLane:nth-child(2) { --tone: var(--teal) }
+.capLane:nth-child(3) { --tone: var(--icon-review) }
+.capLane h4 {
+  margin: 0 0 4px;
+  text-align: center;
+  letter-spacing: .11em;
+  font-size: 12px;
+  font-weight: 530;
+  color: var(--muted);
+}
+.capNodes {
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  position: relative;
+}
+.capBus {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
+  width: var(--lane-gap);
+  overflow: visible;
+  color: var(--wire);
+  pointer-events: none;
+}
+.capBus.reverse { transform: scaleX(-1) }
+.capBus path { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke }
+.capBus circle { fill: currentColor }
+.capabilityMap .capNode {
+  display: grid;
+  justify-content: stretch;
+  gap: 3px;
+  min-width: 0;
+  height: 88px;
+  padding: 9px clamp(8px,1.6cqw,18px);
+  text-align: left;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--soft);
+}
+.capabilityMap .capNode:is(:hover,[aria-expanded=true]) { border-color: var(--tone, var(--teal)); background: var(--surface) }
+.capNode[aria-expanded=true] { outline: 2px solid var(--tone, var(--teal)); outline-offset: 2px }
+.capName strong { font-weight: inherit; min-width: 0 }
+.capName .capWarning { flex: none }
+.capName { font-size: 14px; font-weight: 600; color: var(--text); min-width: 0 }
+.capName svg:first-child { color: var(--tone, var(--icon-focus)); width: 18px; height: 18px }
+.capName svg:last-child { margin-left: auto; width: 14px; color: var(--muted) }
+.capSub, .capTrace, .capName strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.capSub, .capSignal, .capTrace { font-size: 12px; line-height: 18px }
+.capTrace { color: var(--muted); font-variant-numeric: tabular-nums }
+.capTrace.stale { color: var(--icon-review) }
+.capName .capWarning { margin-left:auto; font-size:11px; font-weight:550; color:var(--icon-review) }
+.capName .capWarning + svg { margin-left:0 }
+.capOrigin { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; font-size:12px }
+.capOrigin span { color:var(--muted) }
+.capOrigin strong { font-weight:550; color:var(--icon-review) }
+.capScope[data-knowledge-state='已核对'] strong { color:var(--icon-route) }
+.capOrigin button { margin-left:auto; color:var(--icon-focus) }
+.capScope { padding-bottom:6px }
+.capScope p { line-height:1.7 }
+.capImpact { color:var(--icon-review) }
+.capabilityMap .capNode.here { background: var(--focus-fill); border-color: var(--focus-stroke) }
+.capabilityMap .capNode.here:is(:hover,[aria-expanded=true]) { border-color: var(--teal) }
+.capSignal {
+  color: var(--teal);
+  font-weight: 600;
+  gap: 5px;
+}
+.capSignal i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-inline: 3px 4px;
+  position: relative;
+}
+.capSignal i::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  inset: -3px;
+  opacity: .45;
+}
+.capSignal svg { width: 15px }
+@media (prefers-reduced-motion: no-preference) {
+  .capSignal i::after { animation: locate 3.2s ease-out infinite }
+  .capSignal svg { animation: toward 3.2s ease-in-out infinite }
+  @keyframes locate {
+    0%, 72%, 100% { opacity: 0; transform: scale(1.6) }
+    1% { opacity: 0; transform: scale(.6) }
+    18% { opacity: .7; transform: scale(1) }
+  }
+  @keyframes toward { 0%, 30%, 80%, 100% { transform: translateX(0) } 52% { transform: translateX(3px) } }
+}
+.capBranches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 25px 16px;
+  margin-top: 17px;
+}
+.capBranches .capNode { position: relative }
+.capBranches .capNode::before {
+  content: '';
+  position: absolute;
+  inset: -13px -9px auto;
+  border-top: 1px solid var(--wire);
+}
+.capBranches .capNode::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -13px;
+  height: 12px;
+  border-left: 1px solid var(--wire);
+}
+.capCounts { min-height: 45px; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px }
+.capCounts button { font-size: 12px; padding: 4px; gap: 1px }
+.capCounts button svg { width: 13px }
+.capCounts [data-filter=待复验] { color: var(--icon-review) }
+.capCounts button[aria-expanded=true] { background: var(--selection); color: var(--text) }
+.capList svg { margin-left: 6px }
+.capRoute {
+  display: flex;
+  border-block: 1px solid var(--border);
+  padding-block: 12px;
+  align-items: stretch;
+}
+.capRoute button {
+  flex: 1 1 45%;
+  min-width: 0;
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  justify-content: start;
+  text-align: left;
+  padding: 4px 12px;
+  gap: 3px;
+  white-space: normal;
+}
+.capRoute button:first-child { flex-basis: 55% }
+.capRoute button + button { border-left: 1px solid var(--border); border-radius: 0; padding-left: 22px }
+.capRoute strong { color: var(--text); font-size: 14px; font-weight: 580 }
+.capKicker { font-size: 12px; font-weight: 600; color: var(--teal); gap: 5px }
+.capKicker svg { height: 15px; width: 15px }
+.capKicker span { color: var(--muted); font-weight: 450; margin-left: 6px }
+.capRoute [data-position=successor] .capKicker, .capRoute [data-position=successor] svg { color: var(--icon-focus) }
+.capInspector { outline: none; scroll-margin-block: 18px; cursor: auto }
+.capDrawer {
+  flex: 0 0 clamp(284px, 29vw, 416px); overflow: auto; padding: 0 16px 14px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+}
+.capDrawer .capHead { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-block: 10px; flex-wrap: nowrap; border-bottom: 1px solid var(--border) }
+.capHeading { min-width: 0 }
+.capHeading span { display: block; margin: 3px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.capHead .capBook { color: var(--icon-route) }
+.capDrawer .capHead h3 { min-width: 0; overflow: hidden; display: block; white-space: nowrap; text-overflow: ellipsis }
+.capDrawer .capHead h3 svg { margin-right: 6px; vertical-align: middle }
+.capDrawer .capHead span, .capDrawer .capHead button { flex: none }
+.capDrawer .capHead svg { width: 15px; height: 15px }
+.capDrawer .capScope { margin-top: 6px }
+.capDrawer p { line-height: 1.65 }
+.capDrawer article[data-located=true] {
+  scroll-margin-top: 68px;
+  background: color-mix(in srgb,var(--icon-focus) 8%,var(--bg)); box-shadow: inset 3px 0 var(--icon-focus);
+  margin-inline: -12px; padding-inline: 12px;
+}
+.capInspector article { border-top: 1px solid var(--border); padding-block: 12px }
+.capInspector p { margin-block: 6px; user-select: text; -webkit-user-select: text }
+.capInspector p b { display: inline; font-size: 13px; margin-right: 10px }
+.capItem, .capRefs { flex-wrap: wrap; gap: 6px 12px }
+.capItem button, .capRefs button { text-align: left; white-space: normal; padding: 3px 0 }
+.capItem button { font-weight: 600; font-size: 14px; color: var(--text) }
+.capItem span { color: var(--muted); font-size: 12px; margin-left: auto }
+.capRefs { color: var(--muted); margin-block: 6px }
+.capRefs svg, .capItem svg { width: 14px; height: 14px }
+.capInspector summary { cursor: pointer; width: fit-content; color: var(--teal) }
+.capBlank { padding: 30px 10px; text-align: center; background: var(--surface) }
+.capSource { margin: 12px 0 }
+@media (max-height: 760px) {
+  .capHead { min-height: 37px }
+  .capDiagram { padding-block: 6px 9px }
+  .capNodes { height: 249px }
+  .capabilityMap .capNode { height: 76px; padding-block: 6px; gap: 1px }
+  .capCounts { min-height: 34px }
+  .capRoute { padding-block: 5px }
+  .capRoute button { padding-block: 2px; gap: 1px }
+}
+@container (max-width: 740px) {
+  .capabilityMap .capNode { padding-inline: 8px }
+  .capDiagram { padding-inline: 12px; --lane-gap: 24px }
+  .capName { gap: 5px; font-size: 13px }
+  .capName:has(.capWarning) svg:last-child { display:none }
+  .capSignal { gap: 2px }
+  .capCounts { gap: 4px 8px }
+}
+@container (max-width: 565px) {
+  .capLanes { display: block }
+  .capLane h4 { text-align: left; margin: 10px 0 4px }
+  .capNodes { height: auto; display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .capNodes .here { grid-column: 1/-1; grid-row: 1 }
+  .capBus { display: none }
+  .capRoute { flex-direction: column }
+  .capRoute button + button { padding-left: 12px; border: 0 }
+  .capHead { gap: 4px }
+}
+@container (max-width: 360px) {
+  .capNodes { grid-template-columns: minmax(0,1fr) }
+}
