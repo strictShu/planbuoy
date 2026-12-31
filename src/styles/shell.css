@@ -1,0 +1,208 @@
+.app {
+  --bg: #fff;
+  --side: #f7f7f7;
+  --surface: #fafafa;
+  --text: #202020;
+  --soft: #505050;
+  --muted: #676767;
+  --accent: var(--text);
+  --tint: #ededed;
+  --border: #e6e6e6;
+  --stroke: #d2d2d2;
+  --chip: #ededed;
+  --hover: #f0f0f0;
+  --selection: #e9e9e9;
+  --shade: #0004;
+  --glass: var(--bg);
+  --line: var(--border);
+  --action: #202020;
+  --on-action: #fff;
+  --action-hover: #393939;
+  --focus-ring: #555;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0.01em;
+}
+.app.dark {
+  --bg: #212121;
+  --side: #181818;
+  --surface: #262626;
+  --text: #f1f1f1;
+  --soft: #c9c9c9;
+  --muted: #acacac;
+  --tint: #343434;
+  --border: #393939;
+  --stroke: #525252;
+  --chip: #303030;
+  --hover: #303030;
+  --selection: #3a3a3a;
+  --shade: #0008;
+  --action: #f3f3f3;
+  --on-action: #171717;
+  --action-hover: #ddd;
+  --focus-ring: #ddd;
+}
+.app button { font-weight: 470; }
+.app .primary {
+  background: var(--action);
+  color: var(--on-action);
+  border: 1px solid transparent;
+  padding: 7px 13px;
+  font-weight: 550;
+}
+.app .primary:hover { background: var(--action-hover); }
+.app .tools .add {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--stroke);
+}
+.app .tools .add:hover { background: var(--hover); }
+.app .tools .add kbd { color: var(--muted); }
+.app .sidebar {
+  position: relative;
+  isolation: isolate;
+  width: 205px;
+  padding: 0 12px 6px;
+  border-right: 1px solid var(--border);
+  background: var(--side);
+}
+.app .brand {
+  padding: 0 12px;
+  line-height: 1.35;
+  flex: none;
+  font-size: 16px;
+  letter-spacing: -0.35px;
+  justify-content: start;
+  margin: 2px 0 20px;
+}
+.app.compact .brand { display: none; }
+.brand strong { font-weight: 600; }
+.app .handle {
+  height: 48px;
+  padding: 0;
+}
+.app .navSearch {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin: 0 2px 20px;
+  box-shadow: inset 0 1px 1px #ffffff05;
+  font-size: 13px;
+  color: var(--soft);
+  padding: 7px 10px;
+  gap: 9px;
+}
+.dark .navSearch {
+  background: #ffffff09;
+}
+.app .navSearch:hover {
+  border-color: var(--stroke);
+}
+.navSearch kbd {
+  margin-left: auto;
+  color: var(--muted);
+  padding: 1px 4px;
+}
+.app .navSearch svg {
+  width: 15px;
+}
+.app nav {
+  gap: 3px;
+}
+.app nav button,
+.app .foot button {
+  font-size: 13.5px;
+  padding: 0 12px;
+  gap: 11px;
+  height: 36px;
+}
+.app nav button svg.lucide,
+.app .foot svg.lucide {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+}
+.app nav button.selected {
+  background: var(--selection);
+  color: var(--text);
+  font-weight: 550;
+}
+.app .sideTitle {
+  margin-top: 20px;
+  padding-top: 15px;
+}
+.app .foot {
+  margin: 0;
+  padding: 7px 0;
+}
+.local {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  gap: 9px;
+  color: var(--soft);
+  padding: 12px;
+  font-size: 12px;
+}
+.local i {
+  margin-left: auto;
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.local svg.lucide {
+  width: 15px;
+}
+.compact .sidebar {
+  width: 70px;
+}
+.compact .local span,
+.compact .local i,
+.compact .navSearch span,
+.compact .navSearch kbd {
+  display: none;
+}
+.compact .local {
+  justify-content: center;
+}
+.app main {
+  background: var(--bg);
+}
+.app header {
+  padding: 0 24px;
+  height: 53px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.app .crumb {
+  font-size: 13px;
+  color: var(--muted);
+  gap: 9px;
+}
+.crumb svg.lucide:first-child {
+  width: 17px;
+  color: var(--soft);
+}
+.app .crumb b {
+  font-weight: 500;
+}
+header .crumb span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.app .tools button {
+  height: 31px;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 3px 10px;
+  gap: 5px;
+}
+.app .tools .add kbd {
+  font-size: 11px;
+  border: none;
+  background: transparent;
+  opacity: 1;
+  margin-left: 4px;
+}
+.focusBtn {
+  color: var(--accent);
+}

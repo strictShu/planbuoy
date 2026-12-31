@@ -1,8 +1,10 @@
 import { createApp } from 'vue'
 import App from './App.vue'
-import './style.css'
-createApp(App).mount('#app')
-import './studio.css'
-import './projects.css'
+import './styles/style.css'
+import './styles/shell.css'
+import './features/task/queue.css'
+import './styles/dialogs.css'
+import './features/project/projects.css'
+import './styles/icons.css'
 
-import './icons.css'
+createApp(App).mount('#app')

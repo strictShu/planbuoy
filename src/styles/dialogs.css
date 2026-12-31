@@ -1,0 +1,244 @@
+.app .drawer {
+  border-radius: 0;
+}
+.app .modal:not(.drawer) {
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+}
+.app .shade {
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.app input:focus,
+.app select:focus,
+.app textarea:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.app .toast {
+  background: var(--text);
+  color: var(--bg);
+}
+.app .graph {
+  background: var(--surface);
+}
+.app .graph .picked rect {
+  fill: var(--tint);
+}
+@media (max-width: 1100px) {
+  .app:not(.compact) .sidebar {
+    width: 175px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .reading {
+    padding: 20px;
+  }
+  .app .studio {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .app .reading h2 {
+    font-size: 22px;
+  }
+  .taskline b {
+    font-size: 13.5px;
+  }
+  .mapline .join {
+    width: 8px;
+  }
+  .app .mapline button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 5px 7px;
+  }
+}
+@media (max-height: 680px) {
+  
+  .app .brand {
+    margin-bottom: 13px;
+  }
+  .app .navSearch {
+    margin-bottom: 12px;
+  }
+  .app nav button {
+    height: 33px;
+  }
+  .app .sideTitle {
+    margin-top: 10px;
+  }
+  .qhead {
+    padding-top: 14px;
+  }
+  .grouphead {
+    margin-top: 5px;
+  }
+  .app button.taskrow {
+    padding: 9px 12px;
+    height: 60px;
+  }
+}
+.themePicker .filterMenu {
+  position: fixed;
+  left: 26px;
+  top: auto;
+  bottom: 58px;
+  z-index: 30;
+  width: 165px;
+}
+.themePicker .filterMenu button {
+  white-space: nowrap;
+  justify-content: start;
+  padding: 7px 11px;
+  gap: 10px;
+}
+.themePicker .filterMenu svg.lucide {
+  position: static;
+  width: 16px;
+}
+.themePicker .filterMenu svg + svg {
+  margin-left: auto;
+}
+.themePicker .filterMenu button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.compact .themePicker {
+  display: none;
+}
+.themes {
+  display: flex;
+  gap: 11px;
+  margin: 22px 0;
+}
+.themes button {
+  flex: 1;
+  flex-direction: column;
+  border-radius: 12px;
+  padding: 5px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.themes span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+}
+.themes svg.lucide {
+  height: 14px;
+  width: 14px;
+}
+.thumb {
+  height: 70px;
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #fff;
+  display: grid;
+  grid-template-rows: repeat(3, 5px);
+  align-content: center;
+  gap: 8px;
+  padding-left: 37%;
+}
+.themes button.t-dark .thumb {
+  background: #212121;
+}
+.themes button.t-system .thumb {
+  background: var(--bg);
+  border-left: 24px solid var(--text);
+}
+.thumb i {
+  width: 66%;
+  border-radius: 3px;
+  background: #8886;
+}
+.thumb i:nth-child(2) {
+  width: 82%;
+  background: #888;
+}
+.themes button[aria-pressed='true'] .thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.themes button[aria-pressed='true'] span {
+  color: var(--accent);
+}
+.projectBar {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 14px;
+  margin-top: 20px;
+}
+.bars {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+.bars i {
+  height: 5px;
+  flex: 1;
+  background: var(--line);
+  border-radius: 2px;
+}
+.bars i.filled {
+  background: var(--text);
+}
+.disclose {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--soft);
+  font-size: 13px;
+  padding: 6px 0;
+}
+.disclose span {
+  color: var(--muted);
+  margin-left: auto;
+}
+.disclose .flip {
+  transform: rotate(180deg);
+}
+.disclose + .extra {
+  padding-top: 15px;
+}
+.app .sidebar {
+  overflow: visible;
+  z-index: 1;
+}
+
+.app .modal {
+  z-index: 9;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app .sidebar,
+  .app .modal,
+  .app .filterMenu {
+    background: var(--side);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+
+  .modal {
+    animation: arrive 0.13s ease-out;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.36;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+.addEvidence {margin:12px 0 18px;padding:11px 14px;border:1px solid var(--stroke);border-radius:11px;background:var(--surface)}
+.addEvidence summary{font-size:13px;font-weight:550;color:var(--accent);cursor:pointer}
+.addEvidence .proofFields{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.body .addEvidence label{margin-bottom:10px}
+.addEvidence small{display:block;line-height:1.55}
+
+.app :is(button, summary, [tabindex]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
