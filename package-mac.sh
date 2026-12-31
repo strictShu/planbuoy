@@ -1,7 +1,10 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+export MACOSX_DEPLOYMENT_TARGET=13.0
+npm test
 npm run build
+go test ./...
 app="${BUILD_DIR:-build}/PlanBuoy Preview 0.9.2.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 cp assets/PlanBuoy.icns assets/tray.png "$app/Resources/"
@@ -22,7 +25,6 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
-export MACOSX_DEPLOYMENT_TARGET=13.0
 go build -tags production -trimpath -ldflags="-s -w -extldflags=-mmacosx-version-min=13.0" -o "$app/MacOS/PlanBuoy" .
 codesign --force --sign - --timestamp=none "${app%/Contents}"
 codesign --verify --strict "${app%/Contents}"
