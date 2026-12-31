@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {canContinue,confirmation,homeGroups,homePreview} from '../src/home.ts'
+import {canContinue,confirmation,homeGroups,homePreview} from '../src/features/home/home.ts'
 
 test('主线、插单与并行目标均只出现一次，按已提交的状态分组',()=>{
   const tasks=Array.from({length:7},(_,i)=>({id:String(i),date:i,status:'进行中'}))
@@ -45,7 +45,7 @@ test('首页最多两行，插单或近期优先，主线只出现一次，原�
   assert.deepEqual(rows.map(t=>t.id),['插单','并行','主线'])
 })
 
-import { pickup, pickupPosition } from '../src/home.ts'
+import { pickup, pickupPosition } from '../src/features/home/home.ts'
 test('明确接续优先于最近汇报，路线只沿同项目的显式引用定位',()=>{
  const tasks=['M','A','B','C','D'].map((id,date)=>({id,date,project:'P',status:'进行中'}))
  const stack=[{task:'B',version:2},{task:'A',version:1}]

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { updateEvidence, checks, evidenceText } from '../src/evidence.ts'
+import { updateEvidence, checks, evidenceText } from '../src/features/evidence/evidence.ts'
 
 const change = (old, revision, environment = '', proof = '', module = '任务与断点') =>
   updateEvidence(old, { module, revision, environment, proof }, 'Codex', 1234)
