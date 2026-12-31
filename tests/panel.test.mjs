@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { panelTasks } from '../src/panel.ts'
+import { panelTasks } from '../src/features/task/panel.ts'
 
 const item = (id, status = '等我确认', demo = false) => ({ id, status, demo })
 

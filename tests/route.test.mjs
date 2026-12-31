@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { homePlan,routeReview,projectLabel } from '../src/home.ts'
+import { canContinue,homePlan,routeReview,projectLabel } from '../src/features/home/home.ts'
 
 function sample(){
   const tasks=['a','b','c','d'].map((id,date)=>({project:'P',id,title:id,next:'核对依据',date,status:'进行中'}))
@@ -117,6 +117,47 @@ test('从 B4 返回后保留 C1 安排，筛选合格后继后才判断唯一性
   assert.equal(read(point).suggestion.delegate,'')
   current.status='等我确认'
   assert.equal(read(point).successor,undefined)
+})
+
+test('首句安排决定当前动作，后句条件保留在任务里，C2 仅作验收后预览',()=>{
+  const {tasks,steps,read}=sample()
+  const [current,child,other,previous]=tasks
+  const point={current,stack:[],from:previous}
+  steps[0].code='C1'
+  Object.assign(steps[1],{code:'C2',after:['C1']})
+  Object.assign(steps[2],{code:'E1',mode:'planned',after:['C1']})
+  child.deps=[current.id]
+  child.next='请 Claude Code 找回资料。等待真实事件后再核对。'
+  current.agent='Claude Code'
+  for(const suffix of ['。同名分支有歧义时再请人确认。','；等待真实事件后再复查。','; 设备就绪后再验证。','。验收后接续文档。']){
+    current.next='由 Codex 核对整图改名，保留原位置'+suffix
+    const saved=structuredClone(tasks)
+    const review=read(point)
+    assert.equal(canContinue(current),true)
+    assert.equal(review.suggestion.action,'核对整图改名，保留原位置')
+    assert.equal(review.suggestion.delegate,'Codex')
+    assert.equal(review.successor.step.code,'C2')
+    assert.equal(review.successor.action,'找回资料')
+    assert.equal(read({...point,stack:[other]}).successor,undefined)
+    assert.deepEqual(tasks,saved)
+  }
+  for(const next of ['由 Codex 等用户验收。核对整图。','交给 Claude Code 等待真实事件。再验证。',
+    '建议由 Codex 本人验收后再核实。','请 Codex 同名分支有歧义时再请人确认。','等用户确认。请 Codex 继续。']){
+    current.next=next
+    assert.equal(canContinue(current),false,next)
+    assert.equal(read(point).suggestion,undefined,next)
+    assert.equal(read(point).successor,undefined,next)
+  }
+  current.next='由 Codex 核对整图。出错时再复查。'
+  current.question='采用新名称吗？'
+  assert.equal(canContinue(current),false)
+  assert.equal(read(point).suggestion,undefined)
+  delete current.question
+  current.status='等我确认'
+  assert.equal(read(point).suggestion,undefined)
+  current.status='已完成'
+  assert.equal(read(point).suggestion.step.code,'C2')
+  assert.equal(read({...point,stack:[other]}).suggestion,undefined)
 })
 
 test('仅唯一正式路线能提供名称，重名项目可区分，普通项目使用原名',()=>{
