@@ -2,5 +2,9 @@
 
 package main
 
-func runKnowledge(string) bool                           { return false }
-func (*Store) knowledgeHint(*agentReply, string, string) {}
+import (
+	"planbuoy.local/desktop/internal/continuity"
+)
+
+func runKnowledge(string) bool                                 { return false }
+func (*Store) knowledgeHint(*continuity.Reply, string, string) {}

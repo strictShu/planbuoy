@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"planbuoy.local/desktop/internal/continuity"
 )
 
-func readWorkspace(t *testing.T, s *Store) workspace {
+func readWorkspace(t *testing.T, s *Store) continuity.Workspace {
 	t.Helper()
-	var w workspace
+	var w continuity.Workspace
 	if err := json.Unmarshal([]byte(snapshot(t, s).Data), &w); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +28,7 @@ func TestNestedContinuityAndPrivateRecovery(t *testing.T) {
 	if snapshot(t, s) != old {
 		t.Fatal("draft or navigation changed workspace")
 	}
-	act := func(op, id, title string) workspace {
+	act := func(op, id, title string) continuity.Workspace {
 		t.Helper()
 		version := snapshot(t, s).Version
 		got, err := s.Continue(op, id, title, version)
@@ -44,7 +46,7 @@ func TestNestedContinuityAndPrivateRecovery(t *testing.T) {
 	}
 	w = act("interrupt", "S2", "插单一")
 	a := w.Continuity.Current
-	if a == "S2" || w.find(a).Intent != "只讨论" || w.find(a).Project != "样例" {
+	if a == "S2" || w.Find(a).Intent != "只讨论" || w.Find(a).Project != "样例" {
 		t.Fatal(w)
 	}
 	w = act("project", a, "")
@@ -56,12 +58,12 @@ func TestNestedContinuityAndPrivateRecovery(t *testing.T) {
 	if strings.Join(w.Continuity.Stack, ",") != a+",S2" || b == a {
 		t.Fatal(w)
 	}
-	s.db.Close()
+	s.repo.Close()
 	s = testStore(t, dir)
 	if w = act("return", "", ""); w.Continuity.Current != a {
 		t.Fatal(w)
 	}
-	if w = act("return", "", ""); w.Continuity.Current != "S2" || w.Continuity.Projects["样例"] != a || w.find("S2").Date != 20 {
+	if w = act("return", "", ""); w.Continuity.Current != "S2" || w.Continuity.Projects["样例"] != a || w.Find("S2").Date != 20 {
 		t.Fatal(w)
 	}
 	if _, err := s.Continue("return", "", "", snapshot(t, s).Version); err == nil {
@@ -75,7 +77,7 @@ func TestNestedContinuityAndPrivateRecovery(t *testing.T) {
 	if strings.Contains(snapshot(t, s).Data, "PRIVATE-") {
 		t.Fatal("private data escaped")
 	}
-	if got := exchange(t, s, agentRequest{Action: "resume"}); strings.Contains(got.Result, "PRIVATE-") || !strings.Contains(got.Result, "旧进展") {
+	if got := exchange(t, s, continuity.Request{Action: "resume"}); strings.Contains(got.Result, "PRIVATE-") || !strings.Contains(got.Result, "旧进展") {
 		t.Fatal(got)
 	}
 }
@@ -83,8 +85,8 @@ func TestNestedContinuityAndPrivateRecovery(t *testing.T) {
 func TestTaskScopeAndReminderRouting(t *testing.T) {
 	dir, old := legacyCopy(t)
 	s := testStore(t, dir)
-	req := agentRequest{Action: "resume-task", Task: "S1", Project: "样例"}
-	for _, r := range []agentRequest{req, {Action: "reminders"}} {
+	req := continuity.Request{Action: "resume-task", Task: "S1", Project: "样例"}
+	for _, r := range []continuity.Request{req, {Action: "reminders"}} {
 		if got := exchange(t, s, r); !strings.Contains(got.Error, "按任务接入") {
 			t.Fatal(got)
 		}
@@ -114,7 +116,7 @@ func TestTaskScopeAndReminderRouting(t *testing.T) {
 	}
 	list, err := s.Reminders()
 	raw, _ := json.Marshal(list)
-	if err != nil || exchange(t, s, agentRequest{Action: "reminders"}).Result != string(raw) {
+	if err != nil || exchange(t, s, continuity.Request{Action: "reminders"}).Result != string(raw) {
 		t.Fatal(list, err)
 	}
 }
@@ -129,7 +131,7 @@ func TestTaskSelectionDoesNotPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := readWorkspace(t, s)
-	if w.Focus != "S2" || w.Continuity.Current != "S2" || strings.Join(w.Continuity.Stack, ",") != "S1" || w.find("S1").Status != "已完成" {
+	if w.Focus != "S2" || w.Continuity.Current != "S2" || strings.Join(w.Continuity.Stack, ",") != "S1" || w.Find("S1").Status != "已完成" {
 		t.Fatal(w)
 	}
 }

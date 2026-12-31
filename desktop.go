@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"runtime/debug"
@@ -11,6 +10,9 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"planbuoy.local/desktop/internal/continuity"
+	"planbuoy.local/desktop/internal/menu"
 )
 
 type destination struct {
@@ -19,7 +21,7 @@ type destination struct {
 	Project string `json:"project,omitempty"`
 }
 
-func (c reviewList) review() destination {
+func reviewTarget(c reviewList) destination {
 	switch len(c.Items) {
 	case 0:
 		return destination{Kind: "open"}
@@ -31,73 +33,10 @@ func (c reviewList) review() destination {
 	}
 }
 
-// Derive all display fields from a single Load, including the core reminder list.
-// This also works with external CLI access turned off.
-func menuSnapshot(snap Snapshot) (reviewList, []byte, error) {
-	var w workspace
-	var list reviewList
-	if err := json.Unmarshal([]byte(snap.Data), &w); err != nil {
-		return list, nil, err
-	}
-	list = w.reminders(snap.Version)
-	if list.Count != len(list.Items) {
-		return list, nil, errors.New("inconsistent reminder list")
-	}
-	counts := []int{list.Count, 0, 0}
-	for _, t := range w.Tasks {
-		if t.Demo {
-			continue
-		}
-		switch t.Status {
-		case "进行中":
-			counts[1]++
-		case "已阻塞":
-			counts[2]++
-		}
-	}
-	panel := map[string]any{"version": list.Version, "reviewCount": list.Count, "counts": counts, "current": list.Current, "theme": w.Theme}
-	if list.Count == 1 {
-		panel["singleReview"] = list.Items[0].Task
-	}
-	if t := w.find(list.Main); t != nil {
-		var summary struct{ Summary string }
-		if err := json.Unmarshal([]byte(w.result(t).Result), &summary); err != nil {
-			return list, nil, err
-		}
-		next := fallback(t.Next, fallback(t.Note, "进展尚未同步。"))
-		if t.Status == "已完成" {
-			next = "当前主线已完成。"
-		}
-		if c := checks(t.Evidence); len(c) > 0 && c[0].State == "待复验" {
-			x := c[0]
-			next = "待复验 · " + x.Module + " " + x.Revision + "（" + x.Environment + "）\n" + t.Next
-		}
-		main := map[string]any{"id": t.ID, "title": t.Title, "project": fallback(t.Project, "收集箱"), "agent": t.Agent, "status": t.Status, "next": next, "summary": summary.Summary, "demo": t.Demo}
-		for i := range w.Plans {
-			p := &w.Plans[i]
-			if _, step := p.position(t.ID); step != nil {
-				main["step"] = step.Code + " · " + step.Priority
-				main["route"] = p.ID
-				break
-			}
-		}
-		panel["main"] = main
-	}
-	rows := []map[string]string{}
-	for _, status := range []string{"等我确认", "已阻塞", "进行中", "待办"} {
-		for _, item := range w.Tasks {
-			if item.Demo || item.ID == list.Main || item.Status != status || len(rows) >= 2 {
-				continue
-			}
-			rows = append(rows, map[string]string{"id": item.ID, "title": item.Title, "status": status, "agent": item.Agent, "project": fallback(item.Project, "收集箱")})
-		}
-	}
-	panel["rows"] = rows
-	data, err := json.Marshal(panel)
-	return list, data, err
-}
-
 type Desktop struct {
+	readRound                    menu.Reader
+	roundChanged                 func() bool
+	refreshID, paintID           uint64
 	store                        *Store
 	app                          *application.App
 	mu                           sync.Mutex
@@ -110,9 +49,25 @@ type Desktop struct {
 	checking, quitting, approved bool
 }
 
-func (d *Desktop) refresh() {
+func (d *Desktop) refresh() { d.refreshMenu(false) }
+
+func (d *Desktop) pollRound() {
+	d.mu.Lock()
+	changed := d.roundChanged
+	d.mu.Unlock()
+	if changed != nil && changed() {
+		d.refreshMenu(true)
+	}
+}
+
+func (d *Desktop) refreshMenu(force bool) {
 	d.mu.Lock()
 	version := d.list.Version
+	if force {
+		version = -1
+	}
+	d.refreshID++
+	seq := d.refreshID
 	d.mu.Unlock()
 	snap, err := d.store.LoadAfter(version)
 	if err != nil {
@@ -122,24 +77,27 @@ func (d *Desktop) refresh() {
 	if snap.Version <= version {
 		return
 	}
-	list, data, err := menuSnapshot(snap)
+	var watch func() bool
+	list, data, err := menu.Build(snap, d.readRound, &watch)
 	if err != nil {
 		log.Print(err)
 		return
 	}
 	application.InvokeSync(func() {
 		d.mu.Lock()
-		if list.Version <= d.list.Version {
+		if list.Version < d.list.Version || (list.Version == d.list.Version && seq <= d.paintID) {
 			d.mu.Unlock()
 			return
 		}
+		changed := list.Version > d.list.Version
+		d.paintID, d.roundChanged = seq, watch
 		d.list = list
 		w, ready := d.window, d.ready
 		d.mu.Unlock()
 		if d.paint != nil {
 			d.paint(list, data)
 		}
-		if w != nil && ready {
+		if changed && w != nil && ready {
 			w.EmitEvent("workspace-changed")
 		}
 	})
@@ -148,7 +106,7 @@ func (d *Desktop) refresh() {
 func (d *Desktop) resolveLocked(target destination) destination {
 	switch target.Kind {
 	case "review":
-		return d.list.review()
+		return reviewTarget(d.list)
 	case "open":
 		return destination{Kind: "home"}
 	}
@@ -208,7 +166,7 @@ func (d *Desktop) open(target destination) {
 					d.mu.Unlock()
 					if idle {
 						// Drop unused SQLite cache pages before releasing Go buffers.
-						if _, err := d.store.db.Exec("PRAGMA shrink_memory"); err != nil {
+						if err := d.store.repo.ReleaseMemory(); err != nil {
 							log.Print(err)
 						}
 						debug.FreeOSMemory()
@@ -316,4 +274,15 @@ func (d *Desktop) FinishClose(generation int, ok bool) {
 	} else {
 		go w.Close()
 	}
+}
+
+func (d *Desktop) SaveBound(data string, version int) (string, error) {
+	canonical, bindings, err := continuity.Reconcile(data)
+	if err != nil {
+		return "", err
+	}
+	if err = d.Save(canonical, version); err != nil {
+		return "", err
+	}
+	return bindings, nil
 }

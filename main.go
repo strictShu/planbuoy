@@ -12,6 +12,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"planbuoy.local/desktop/internal/continuity"
 )
 
 //go:embed all:dist
@@ -59,7 +61,7 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) > 1 && (isMove(os.Args[1]) || os.Args[1] == "start" || os.Args[1] == "resume" || os.Args[1] == "report" || os.Args[1] == "reminders") {
+	if len(os.Args) > 1 && (continuity.IsMove(os.Args[1]) || os.Args[1] == "start" || os.Args[1] == "resume" || os.Args[1] == "report" || os.Args[1] == "reminders") {
 		if err := agentCLI(dir, os.Args[1:]); err != nil {
 			log.Fatal(err)
 		}
@@ -69,13 +71,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer store.db.Close()
+	defer store.repo.Close()
 	// The preview never imports preview.db or attaches to a production workspace.
-	store.preview = ""
+	store.repo.DisablePreview()
 	// The menu refresh below reads the full snapshot. Only inspect the
 	// initial row here, so a populated workspace is not copied twice.
-	var empty bool
-	err = store.db.QueryRow("SELECT version=0 AND data='' FROM workspace WHERE id=1").Scan(&empty)
+	empty, err := store.repo.Empty()
 	if err != nil {
 		log.Fatal(err)
 	}

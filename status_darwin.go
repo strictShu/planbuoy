@@ -30,13 +30,15 @@ func toggleStatus() { C.pbToggle() }
 
 func canQuitPanel() bool { return C.pbCanQuit() != 0 }
 func installStatus(app *application.App, d *Desktop) {
+	d.readRound = d.store.menuRound
 	panelAction = func(action, value string) {
 		switch action {
+		case "round":
+			d.pollRound()
 		case "quit":
 			app.Quit()
 		case "add":
-			var version int
-			err := d.store.db.QueryRow("SELECT version FROM workspace WHERE id=1").Scan(&version)
+			version, err := d.store.repo.Version()
 			if err == nil {
 				_, err = d.Continue("capture", "", value, version)
 			}

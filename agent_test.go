@@ -2,15 +2,20 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"net"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"planbuoy.local/desktop/internal/continuity"
+	"planbuoy.local/desktop/internal/evidence"
 )
 
 //go:embed testdata/preview.json
@@ -22,12 +27,12 @@ func testStore(t *testing.T, dir string) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.db.Close() })
+	t.Cleanup(func() { s.repo.Close() })
 	return s
 }
 
-func exampleReport() agentRequest {
-	return agentRequest{Action: "report", Task: "S2", Agent: "乙", Version: 20, Note: "新进展", Next: "本人体验", Status: "等我确认", Module: "提醒", Revision: "B", Environment: "模拟", Proof: "样例通过"}
+func exampleReport() continuity.Request {
+	return continuity.Request{Action: "report", Task: "S2", Agent: "乙", Version: 20, Note: "新进展", Next: "本人体验", Status: "等我确认", Module: "提醒", Revision: "B", Environment: "模拟", Proof: "样例通过"}
 }
 func snapshot(t *testing.T, s *Store) Snapshot {
 	t.Helper()
@@ -37,7 +42,7 @@ func snapshot(t *testing.T, s *Store) Snapshot {
 	}
 	return snap
 }
-func exchange(t *testing.T, s *Store, r agentRequest) agentReply {
+func exchange(t *testing.T, s *Store, r continuity.Request) continuity.Reply {
 	t.Helper()
 	client, server := net.Pipe()
 	defer client.Close()
@@ -46,7 +51,7 @@ func exchange(t *testing.T, s *Store, r agentRequest) agentReply {
 	if err := json.NewEncoder(client).Encode(r); err != nil {
 		t.Fatal(err)
 	}
-	var reply agentReply
+	var reply continuity.Reply
 	if err := json.NewDecoder(client).Decode(&reply); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +61,7 @@ func exchange(t *testing.T, s *Store, r agentRequest) agentReply {
 func TestLegacyRoundTrip(t *testing.T) {
 	dir, old := legacyCopy(t)
 	s := testStore(t, dir)
-	resume := agentRequest{Action: "resume"}
+	resume := continuity.Request{Action: "resume"}
 	if got := exchange(t, s, resume); !strings.Contains(got.Result, "上次断点　B2 恢复 · 进行中") {
 		t.Fatal(got)
 	}
@@ -66,7 +71,7 @@ func TestLegacyRoundTrip(t *testing.T) {
 	var result struct {
 		Version               int64
 		Status, Step, Summary string
-		Checks                []check
+		Checks                []evidence.Check
 	}
 	if json.Unmarshal([]byte(first.Result), &result) != nil || result.Version <= 20 || result.Status != "等我确认" || result.Step != "B2" || !strings.Contains(result.Summary, "依据（A）样例依据") {
 		t.Fatal(first)
@@ -79,7 +84,7 @@ func TestLegacyRoundTrip(t *testing.T) {
 	if after.Version != 18 || exchange(t, s, resume) != first {
 		t.Fatal("read after write")
 	}
-	s.db.Close()
+	s.repo.Close()
 	s = testStore(t, dir)
 	if exchange(t, s, resume) != first || exchange(t, s, r) != first || snapshot(t, s) != after {
 		t.Fatal("restart or retry changed data")
@@ -114,7 +119,7 @@ func TestLegacyRoundTrip(t *testing.T) {
 	if newer.Error != "" || newer == first {
 		t.Fatal(newer)
 	}
-	var w workspace
+	var w continuity.Workspace
 	if json.Unmarshal([]byte(snapshot(t, s).Data), &w) != nil || len(w.Tasks[1].Evidence) != 2 {
 		t.Fatal("duplicate evidence")
 	}
@@ -127,7 +132,7 @@ func TestLegacyRoundTrip(t *testing.T) {
 func TestRejections(t *testing.T) {
 	dir, old := legacyCopy(t)
 	s := testStore(t, dir)
-	reject := func(r agentRequest, want string) {
+	reject := func(r continuity.Request, want string) {
 		t.Helper()
 		before := snapshot(t, s)
 		if got := exchange(t, s, r); !strings.Contains(got.Error, want) || snapshot(t, s) != before {
@@ -135,20 +140,20 @@ func TestRejections(t *testing.T) {
 		}
 	}
 	r := exampleReport()
-	reject(agentRequest{Action: "unknown"}, "无效")
+	reject(continuity.Request{Action: "unknown"}, "无效")
 	s.Editing("S2")
 	reject(r, "正在编辑")
-	if !strings.Contains(exchange(t, s, agentRequest{Action: "resume"}).Result, "旧进展") {
+	if !strings.Contains(exchange(t, s, continuity.Request{Action: "resume"}).Result, "旧进展") {
 		t.Fatal("committed read while editing")
 	}
 	s.Editing("")
-	for name, mutate := range map[string]func(*agentRequest){
-		"需人工确认": func(x *agentRequest) { x.Status = "已完成" },
-		"进度已变更": func(x *agentRequest) { x.Version-- },
-		"主线":    func(x *agentRequest) { x.Task = "S1" },
-		"环境":    func(x *agentRequest) { x.Proof = "" },
-		"代码版本":  func(x *agentRequest) { x.Module = "" },
-		"长度":    func(x *agentRequest) { x.Agent = strings.Repeat("🚢", 16) },
+	for name, mutate := range map[string]func(*continuity.Request){
+		"需人工确认": func(x *continuity.Request) { x.Status = "已完成" },
+		"进度已变更": func(x *continuity.Request) { x.Version-- },
+		"主线":    func(x *continuity.Request) { x.Task = "S1" },
+		"环境":    func(x *continuity.Request) { x.Proof = "" },
+		"代码版本":  func(x *continuity.Request) { x.Module = "" },
+		"长度":    func(x *continuity.Request) { x.Agent = strings.Repeat("🚢", 16) },
 	} {
 		bad := r
 		mutate(&bad)
@@ -162,21 +167,21 @@ func TestRejections(t *testing.T) {
 		t.Fatal(err)
 	}
 	reject(r, "允许本机")
-	reject(agentRequest{Action: "resume"}, "允许本机")
+	reject(continuity.Request{Action: "resume"}, "允许本机")
 }
 
 func TestConcurrentReports(t *testing.T) {
 	dir, _ := legacyCopy(t)
 	s := testStore(t, dir)
 	s.Editing("S1")
-	replies := make(chan agentReply, 16)
+	replies := make(chan continuity.Reply, 16)
 	for i := range 16 {
 		go func() {
 			r := exampleReport()
 			if i%2 == 1 {
 				r.Note = "另一份汇报"
 			}
-			got, _ := s.handle(r)
+			got, _ := s.core.Handle(r)
 			replies <- got
 		}()
 	}
@@ -207,7 +212,7 @@ func TestDesktopRace(t *testing.T) {
 	desktop := strings.Replace(old.Data, `"date":20`, `"date":21`, 1)
 	done := make(chan error, 1)
 	go func() { done <- s.Save(desktop, old.Version) }()
-	reply, changed := s.handle(exampleReport())
+	reply, changed := s.core.Handle(exampleReport())
 	err := <-done
 	got := snapshot(t, s)
 	if got.Version != 18 || changed == (err == nil) || changed != (reply.Error == "") || (!changed && got.Data != desktop) || (changed && !strings.Contains(got.Data, "新进展")) {
@@ -258,17 +263,22 @@ func TestUnixCLI(t *testing.T) {
 func TestFailedCommitCanRetry(t *testing.T) {
 	dir, old := legacyCopy(t)
 	s := testStore(t, dir)
-	if _, err := s.db.Exec("CREATE TRIGGER reject_update BEFORE UPDATE ON workspace BEGIN SELECT RAISE(ABORT,'test failure'); END"); err != nil {
+	db, err := sql.Open("sqlite", filepath.Join(s.dir, "planbuoy.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("CREATE TRIGGER reject_update BEFORE UPDATE ON workspace BEGIN SELECT RAISE(ABORT,'test failure'); END"); err != nil {
 		t.Fatal(err)
 	}
 	r := exampleReport()
-	if got, changed := s.handle(r); changed || got.Error == "" || snapshot(t, s) != old {
+	if got, changed := s.core.Handle(r); changed || got.Error == "" || snapshot(t, s) != old {
 		t.Fatal("false receipt", got)
 	}
-	if _, err := s.db.Exec("DROP TRIGGER reject_update"); err != nil {
+	if _, err := db.Exec("DROP TRIGGER reject_update"); err != nil {
 		t.Fatal(err)
 	}
-	if got, changed := s.handle(r); !changed || got.Error != "" || snapshot(t, s).Version != 18 {
+	if got, changed := s.core.Handle(r); !changed || got.Error != "" || snapshot(t, s).Version != 18 {
 		t.Fatal("retry", got)
 	}
 }

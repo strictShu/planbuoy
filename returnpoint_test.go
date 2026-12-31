@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"planbuoy.local/desktop/internal/continuity"
 )
 
 func TestReturnPoint(t *testing.T) {
@@ -15,9 +17,9 @@ func TestReturnPoint(t *testing.T) {
 	type row struct {
 		Task, Title, Next, Summary string
 		Version                    int64
-		Continuation               *continuation
+		Continuation               *continuity.Continuation
 	}
-	call := func(r agentRequest) row {
+	call := func(r continuity.Request) row {
 		t.Helper()
 		out := exchange(t, s, r)
 		var result row
@@ -26,7 +28,7 @@ func TestReturnPoint(t *testing.T) {
 		}
 		return result
 	}
-	deny := func(r agentRequest) {
+	deny := func(r continuity.Request) {
 		t.Helper()
 		snap := snapshot(t, s)
 		if exchange(t, s, r).Error == "" || snapshot(t, s) != snap {
@@ -34,12 +36,12 @@ func TestReturnPoint(t *testing.T) {
 		}
 	}
 	start := func(key, name string) row {
-		return call(agentRequest{Action: "start", Key: key, Project: key, Session: name, Title: name, Agent: "Codex"})
+		return call(continuity.Request{Action: "start", Key: key, Project: key, Session: name, Title: name, Agent: "Codex"})
 	}
 	m, a, b, c, d, x := start("K", "M"), start("K", "A"), start("K", "B"), start("K", "C"), start("K", "D"), start("X", "X")
-	read := func() *continuation {
+	read := func() *continuity.Continuation {
 		t.Helper()
-		r := call(agentRequest{Action: "key-resume", Key: "K"})
+		r := call(continuity.Request{Action: "key-resume", Key: "K"})
 		if r.Task != m.Task {
 			t.Fatal("main moved")
 		}
@@ -48,11 +50,11 @@ func TestReturnPoint(t *testing.T) {
 	if read() != nil {
 		t.Fatal("inferred relation")
 	}
-	move := func(op string, v int64, src, dst row) agentRequest {
-		return agentRequest{Action: "key-" + op, Key: "K", ContinuationVersion: &v, From: src.Task, FromVersion: src.Version, Task: dst.Task, Version: dst.Version}
+	move := func(op string, v int64, src, dst row) continuity.Request {
+		return continuity.Request{Action: "key-" + op, Key: "K", ContinuationVersion: &v, From: src.Task, FromVersion: src.Version, Task: dst.Task, Version: dst.Version}
 	}
 	report := func(r row) row {
-		return call(agentRequest{Action: "key-report", Key: "K", Session: r.Title, Task: r.Task, Version: r.Version, Agent: "Claude Code", Note: "补充结论", Next: "等待真实事件", Status: "进行中"})
+		return call(continuity.Request{Action: "key-report", Key: "K", Session: r.Title, Task: r.Task, Version: r.Version, Agent: "Claude Code", Note: "补充结论", Next: "等待真实事件", Status: "进行中"})
 	}
 	if err := s.SavePrivate(a.Task, "草稿秘密"); err != nil {
 		t.Fatal(err)
@@ -81,7 +83,7 @@ func TestReturnPoint(t *testing.T) {
 	s.Editing("")
 	results := make(chan bool, 2)
 	for i := 0; i < 2; i++ {
-		go func() { _, ok := s.handle(req); results <- ok }()
+		go func() { _, ok := s.core.Handle(req); results <- ok }()
 	}
 	if <-results == <-results {
 		t.Fatal("must pop once")
@@ -100,12 +102,12 @@ func TestReturnPoint(t *testing.T) {
 		t.Fatal("stale desktop")
 	}
 	report(c)
-	s.db.Close()
+	s.repo.Close()
 	s = testStore(t, dir)
 	if p := read(); p.From != b.Task || p.LeftVersion != oldA.Version || p.Current != a.Task || p.Version != 5 || len(p.Stack) != 0 {
 		t.Fatal(p)
 	}
-	if r := call(agentRequest{Action: "key-resume", Key: "K", Session: "A"}); r.Next != "等待真实事件" || !strings.Contains(r.Summary, "离开后有更新") {
+	if r := call(continuity.Request{Action: "key-resume", Key: "K", Session: "A"}); r.Next != "等待真实事件" || !strings.Contains(r.Summary, "离开后有更新") {
 		t.Fatal(r)
 	}
 	if _, err := s.Continue("now", b.Task, "", snapshot(t, s).Version); err != nil {
@@ -125,31 +127,4 @@ func TestReturnPoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	deny(move("focus", 7, row{}, a))
-}
-
-func TestScopedRouteAndSelection(t *testing.T) {
-	a := task{ID: "A", Project: "P", Date: 101}
-	ph := []phase{{Code: "R", Steps: []step{{Code: "R1", TaskID: a.ID}}}}
-	w := workspace{Tasks: []task{a}, scopeProject: "P", scoped: &continuation{Current: "A", Version: 5, Stack: []frame{}},
-		Plans: []plan{{Project: "Q", Title: "foreign", Phases: ph}, {Project: "P", Title: "example", Demo: true, Phases: ph}, {Project: "P", Title: "actual", Phases: ph, Cursor: "M"}}}
-	out := w.result(&a).Result
-	if strings.Contains(out, "foreign") || strings.Contains(out, "example") || !strings.Contains(out, "actual") || !strings.Contains(out, "上次断点　R1") || w.Plans[2].Cursor != "M" {
-		t.Fatal(out)
-	}
-	var root fields
-	if err := json.Unmarshal([]byte(`{"tasks":[{"id":"A","project":"P","date":101},{"id":"D","project":"P","date":110}],"engineering":{"k":{"project":"P","threads":{},"continuation":{"current":"A","version":5,"stack":[]}}},"continuity":{"current":"D","stack":[]}}`), &root); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 2; i++ {
-		if err := syncSelection(root, "", "save"); err != nil {
-			t.Fatal(err)
-		}
-		var bs map[string]engineeringProject
-		if err := json.Unmarshal(root["engineering"], &bs); err != nil {
-			t.Fatal(err)
-		}
-		if got := bs["k"].Continuation; got == nil || got.Current != "D" || got.Version != 6 || len(got.Stack) != 0 {
-			t.Fatal(got)
-		}
-	}
 }

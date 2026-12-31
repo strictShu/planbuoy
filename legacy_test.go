@@ -36,7 +36,7 @@ func legacyCopy(t *testing.T) (string, Snapshot) {
 	if err = os.WriteFile(filepath.Join(dir, "planbuoy.db"), backup, 0600); err != nil {
 		t.Fatal(err)
 	}
-	return dir, Snapshot{17, string(raw)}
+	return dir, Snapshot{Version: 17, Data: string(raw)}
 }
 
 func TestLegacyRestore(t *testing.T) {
@@ -47,7 +47,7 @@ func TestLegacyRestore(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := s.Load()
-		s.db.Close()
+		s.repo.Close()
 		if err != nil || got != want {
 			t.Fatal("0.6 snapshot changed", err)
 		}

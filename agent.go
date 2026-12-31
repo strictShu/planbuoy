@@ -10,35 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-)
 
-type agentRequest struct {
-	ContinuationVersion *int64  `json:"continuationVersion,omitempty"`
-	From                string  `json:"from,omitempty"`
-	FromVersion         int64   `json:"fromVersion,omitempty"`
-	Project             string  `json:"project,omitempty"`
-	Module              string  `json:"module"`
-	Revision            string  `json:"revision"`
-	Environment         string  `json:"environment"`
-	Proof               string  `json:"proof"`
-	Action              string  `json:"action"`
-	Task                string  `json:"task"`
-	Version             int64   `json:"version"`
-	Agent               string  `json:"agent"`
-	Status              string  `json:"status"`
-	Note                string  `json:"note"`
-	Next                string  `json:"next"`
-	Key                 string  `json:"key,omitempty"`
-	Session             string  `json:"session,omitempty"`
-	Interrupt           string  `json:"interrupt,omitempty"`
-	Title               string  `json:"title,omitempty"`
-	Question            *string `json:"question,omitempty"`
-	Reference           *string `json:"reference,omitempty"`
-}
-type agentReply struct {
-	Result string `json:"result,omitempty"`
-	Error  string `json:"error,omitempty"`
-}
+	"planbuoy.local/desktop/internal/continuity"
+)
 
 func socketFile(dir string) string { return filepath.Join(dir, "agent.sock") }
 
@@ -46,15 +20,15 @@ func socketFile(dir string) string { return filepath.Join(dir, "agent.sock") }
 func (s *Store) serve(conn net.Conn) {
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(10 * time.Second))
-	var req agentRequest
+	var req continuity.Request
 	out := json.NewEncoder(conn)
-	if err := json.NewDecoder(io.LimitReader(conn, 64<<10)).Decode(&req); err != nil || (!isKeyMove(req.Action) && req.Action != "start" && req.Action != "key-resume" && req.Action != "key-report" && req.Action != "report" && req.Action != "resume" && req.Action != "report-evidence" && req.Action != "reminders" && req.Action != "resume-task") {
-		out.Encode(agentReply{Error: "无效的请求"})
+	if err := json.NewDecoder(io.LimitReader(conn, 64<<10)).Decode(&req); err != nil || (!continuity.IsKeyMove(req.Action) && req.Action != "start" && req.Action != "key-resume" && req.Action != "key-report" && req.Action != "report" && req.Action != "resume" && req.Action != "report-evidence" && req.Action != "reminders" && req.Action != "resume-task") {
+		out.Encode(continuity.Reply{Error: "无效的请求"})
 		return
 	}
 	if req.Action == "resume-task" {
 		if req.Task == "" {
-			out.Encode(agentReply{Error: "请指定任务"})
+			out.Encode(continuity.Reply{Error: "请指定任务"})
 			return
 		}
 		req.Action = "resume"
@@ -62,7 +36,7 @@ func (s *Store) serve(conn net.Conn) {
 	if req.Action == "report-evidence" {
 		req.Action = "report"
 	}
-	reply, changed := s.handle(req)
+	reply, changed := s.core.Handle(req)
 	out.Encode(reply)
 	if changed && s.changed != nil {
 		s.changed()
@@ -99,9 +73,9 @@ func (s *Store) start(dir string) net.Listener {
 	return l
 }
 func agentCLI(dir string, args []string) error {
-	r := agentRequest{Action: args[0]}
+	r := continuity.Request{Action: args[0]}
 	fs := flag.NewFlagSet("PlanBuoy "+r.Action, flag.ContinueOnError)
-	if isMove(r.Action) {
+	if continuity.IsMove(r.Action) {
 		fs.StringVar(&r.Key, "key", "", "已授权的稳定工程标识")
 		fs.StringVar(&r.Project, "project", "", "项目名称")
 		fs.StringVar(&r.Task, "task", "", "切换后的任务")
@@ -157,7 +131,7 @@ func agentCLI(dir string, args []string) error {
 			blank = blank || f.Value.String() == ""
 		}
 	})
-	if isMove(r.Action) && (r.Key == "" || *r.ContinuationVersion < 0) {
+	if continuity.IsMove(r.Action) && (r.Key == "" || *r.ContinuationVersion < 0) {
 		return fmt.Errorf("必须指定工程键与接续版本")
 	}
 	if blank || (r.Key == "" && (r.Session != "" || r.Interrupt != "" || r.Action == "start" || r.Question != nil || r.Reference != nil)) {
@@ -183,7 +157,7 @@ func agentCLI(dir string, args []string) error {
 	if e = json.NewEncoder(c).Encode(r); e != nil {
 		return e
 	}
-	var reply agentReply
+	var reply continuity.Reply
 	if e = json.NewDecoder(io.LimitReader(c, 2<<20)).Decode(&reply); e != nil {
 		return e
 	}

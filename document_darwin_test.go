@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"planbuoy.local/desktop/internal/continuity"
+	"planbuoy.local/desktop/internal/knowledge"
 )
 
 func TestDocumentCheckStatesAndHandoff(t *testing.T) {
@@ -14,8 +17,8 @@ func TestDocumentCheckStatesAndHandoff(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer s.db.Close()
-	var root fields
+	defer s.repo.Close()
+	var root continuity.Fields
 	if json.Unmarshal([]byte(seed), &root) != nil {
 		t.Fatal("seed")
 	}
@@ -30,7 +33,7 @@ func TestDocumentCheckStatesAndHandoff(t *testing.T) {
 	if e = s.Save(string(data), 0); e != nil {
 		t.Fatal(e)
 	}
-	check := func(confirm bool, state string) documentRecord {
+	check := func(confirm bool, state string) continuity.DocumentRecord {
 		t.Helper()
 		d, err := s.VerifyDocument("PB-1", 10, p, "交接", confirm)
 		if err != nil || d.State != state {
@@ -60,13 +63,13 @@ func TestDocumentCheckStatesAndHandoff(t *testing.T) {
 	if err := os.Remove(p); err != nil {
 		t.Fatal(err)
 	}
-	out, _ := s.handle(agentRequest{Action: "resume"})
+	out, _ := s.core.Handle(continuity.Request{Action: "resume"})
 	text, err := s.Handoff("PB-1", 10)
 	var result struct {
 		Summary string
 		Handoff struct {
 			Role, Open, Goal string
-			Document         documentInfo
+			Document         continuity.DocumentInfo
 		}
 	}
 	if json.Unmarshal([]byte(out.Result), &result) != nil || err != nil || result.Summary != text || result.Handoff.Role != "主线" || result.Handoff.Open == "" || result.Handoff.Goal == "" || result.Handoff.Document.State != "已核对" || strings.Contains(out.Result, "机密") || strings.Contains(out.Result, "digest") {
@@ -88,7 +91,7 @@ func TestOnlyExplicitHeading(t *testing.T) {
 		if e := os.WriteFile(p, []byte(data), 0600); e != nil {
 			t.Fatal(e)
 		}
-		if documentDigest(p, "交接") != "" {
+		if knowledge.DocumentDigest(p, "交接") != "" {
 			t.Fatal(data)
 		}
 	}
@@ -99,7 +102,7 @@ func TestOnlyExplicitHeading(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, path := range []string{p + ".md", "https://invalid.invalid/doc.md", "demo.md", dir} {
-		if documentDigest(path, "交接") != "" {
+		if knowledge.DocumentDigest(path, "交接") != "" {
 			t.Fatal(path)
 		}
 	}

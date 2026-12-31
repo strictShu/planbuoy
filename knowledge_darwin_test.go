@@ -7,33 +7,15 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"planbuoy.local/desktop/internal/continuity"
+	"planbuoy.local/desktop/internal/knowledge"
+	"planbuoy.local/desktop/internal/validation"
 )
 
 const sampleSource = "---\ntitle: 首版验收\nslug: sample-v1\n---\n## 能力\n|名称|范围|\n|---|---|\n|首页|查看[示例](./资料.md)|\n|计划|原文标记|\n## 其他\n备注\n"
 
-func TestKnowledgeTable(t *testing.T) {
-	v, e := readTable([]byte(sampleSource), "sample-v1", "能力")
-	if e != nil || len(v.Rows) != 2 || v.Rows[0].Line != 8 || v.Rows[0].Text != "查看[示例](./资料.md)" {
-		t.Fatal(e, v)
-	}
-	for _, s := range []string{
-		sampleSource + "## 能力\n", strings.Replace(sampleSource, "## 能力", "### 能力", 1),
-		strings.Replace(sampleSource, "计划", "首页", 1), strings.Replace(sampleSource, "sample-v1", "foreign", 1),
-		strings.Replace(sampleSource, "原文标记", "错误|表格", 1), strings.Replace(sampleSource, "首页", "/private", 1),
-		strings.Replace(sampleSource, "## 能力", "~~~\n## 能力\n~~~", 1),
-	} {
-		if _, e = readTable([]byte(s), "sample-v1", "能力"); e == nil {
-			t.Fatal("ambiguous source")
-		}
-	}
-	for _, path := range []string{"/doc.md", "../doc.md", "x/../doc.md", ".private/doc.md", "doc.txt", "http://example.com/a.md"} {
-		if sourceLocation(path, "sample-v1", "能力") {
-			t.Fatal(path)
-		}
-	}
-}
-
-func sourceFixture(t *testing.T) (*Store, sourceRequest, string) {
+func sourceFixture(t *testing.T) (*Store, knowledge.Request, string) {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -42,20 +24,20 @@ func sourceFixture(t *testing.T) (*Store, sourceRequest, string) {
 	t.Setenv("HOME", home)
 	root := filepath.Join(home, "project")
 	dir := filepath.Join(home, "Library/Application Support/PlanBuoy Preview 0.9.2")
-	state := filepath.Join(home, "Library/Application Support/PlanBuoy Codex", sourceHash([]byte(root)))
+	state := filepath.Join(home, "Library/Application Support/PlanBuoy Codex", validation.Digest([]byte(root)))
 	for _, p := range []string{root, state} {
 		if err = os.MkdirAll(p, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	s := testStore(t, dir)
-	s.preview = ""
+	s.repo.DisablePreview()
 	if err = s.Save(emptyWorkspace, 0); err != nil {
 		t.Fatal(err)
 	}
-	r := sourceRequest{Op: "bind", Project: "本项目", Key: "project-a", Root: root, File: "doc.md", Section: "能力", Slug: "sample-v1"}
+	r := knowledge.Request{Op: "bind", Project: "本项目", Key: "project-a", Root: root, File: "doc.md", Section: "能力", Slug: "sample-v1"}
 	for _, pair := range [][2]string{{r.Project, r.Key}, {"其他项目", "project-b"}} {
-		reply := exchange(t, s, agentRequest{Action: "start", Project: pair[0], Key: pair[1], Session: "a", Title: "当前", Agent: "Codex"})
+		reply := exchange(t, s, continuity.Request{Action: "start", Project: pair[0], Key: pair[1], Session: "a", Title: "当前", Agent: "Codex"})
 		if reply.Error != "" {
 			t.Fatal(reply.Error)
 		}
@@ -88,11 +70,11 @@ func TestKnowledgeLifecycle(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	call := func(op, token, state string) sourceReport {
+	call := func(op, token, state string) knowledge.Report {
 		t.Helper()
 		req := r
 		req.Op, req.Token = op, token
-		_, report, e := s.source(req, false)
+		_, report, e := s.library().Resolve(req, false)
 		if state == "" {
 			if e == nil {
 				t.Fatal("unexpected success", op)
@@ -118,7 +100,7 @@ func TestKnowledgeLifecycle(t *testing.T) {
 	if len(first.Rows) != 2 {
 		t.Fatal(first)
 	}
-	raw, e := os.ReadFile(s.sourcePath(lookupKey(r.Key)))
+	raw, e := os.ReadFile(s.library().Path(validation.LookupKey(r.Key)))
 	if e != nil || strings.Contains(string(raw), "原文标记") {
 		t.Fatal("stored body")
 	}
@@ -149,11 +131,11 @@ func TestKnowledgeLifecycle(t *testing.T) {
 		t.Fatal(e)
 	}
 	call("check", "", "不可用")
-	hint := exchange(t, s, agentRequest{Action: "key-resume", Key: r.Key, Project: r.Project})
+	hint := exchange(t, s, continuity.Request{Action: "key-resume", Key: r.Key, Project: r.Project})
 	if !strings.Contains(hint.Result, "./pb-source check") || strings.Contains(hint.Result, r.Root) {
 		t.Fatal("hint missing or unsafe")
 	}
-	for _, req := range []agentRequest{{Action: "resume"}, {Action: "key-resume", Key: "project-b"}} {
+	for _, req := range []continuity.Request{{Action: "resume"}, {Action: "key-resume", Key: "project-b"}} {
 		if strings.Contains(exchange(t, s, req).Result, "knowledge") {
 			t.Fatal("unexpected hint")
 		}
@@ -188,7 +170,7 @@ func TestKnowledgeLifecycle(t *testing.T) {
 		t.Fatal(e)
 	}
 	call("check", "", "")
-	if s.Knowledge(r.Project).State != "不可用" || strings.Contains(exchange(t, s, agentRequest{Action: "key-resume", Key: r.Key}).Result, "knowledge") {
+	if s.Knowledge(r.Project).State != "不可用" || strings.Contains(exchange(t, s, continuity.Request{Action: "key-resume", Key: r.Key}).Result, "knowledge") {
 		t.Fatal("revoked")
 	}
 }
@@ -198,7 +180,7 @@ func TestKnowledgePermission(t *testing.T) {
 	if e := os.WriteFile(filepath.Join(r.Root, r.File), []byte(sampleSource), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if _, _, e := s.source(r, false); e != nil {
+	if _, _, e := s.library().Resolve(r, false); e != nil {
 		t.Fatal(e)
 	}
 	before := snapshot(t, s)
@@ -210,7 +192,7 @@ func TestKnowledgePermission(t *testing.T) {
 		if e := s.Save(data, before.Version+i); e != nil {
 			t.Fatal(e)
 		}
-		if _, _, e := s.source(r, false); e == nil || s.Knowledge(r.Project).State != "不可用" {
+		if _, _, e := s.library().Resolve(r, false); e == nil || s.Knowledge(r.Project).State != "不可用" {
 			t.Fatal(flag)
 		}
 	}

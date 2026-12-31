@@ -1,6 +1,6 @@
 // AppKit assertions for the temporary test executable only, never linked into releases.
 static __weak NSWindow *workspaceWindow;
-static NSInteger sampleNumber;
+static NSInteger initialVersion;
 static int activations;
 static void afterUI(dispatch_block_t action) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 350*NSEC_PER_MSEC), dispatch_get_main_queue(), action);
@@ -17,7 +17,13 @@ static void saveView(NSView *v, NSString *name) {
 static void sample(NSString *name) {
     for (NSWindow *w in NSApp.windows) if(w.visible && [w.title hasPrefix:@"PlanBuoy ·"])workspaceWindow=w;
     NSStatusBarButton *b=controller.item.button;
-    NSDictionary *trace=@{@"title":b.title, @"tip":b.toolTip, @"active":@(NSApp.active),
+    NSMutableArray *labels=[NSMutableArray array];
+    for (NSView *v in controller.stack.subviews) {
+        if ([v isKindOfClass:NSTextField.class] && v!=controller.capture && !v.hidden)
+            [labels addObject:((NSTextField *)v).stringValue];
+    }
+    NSDictionary *trace=@{@"title":b.title, @"tip":b.toolTip?:@"", @"label":b.accessibilityLabel?:@"",
+        @"labels":labels, @"panelChanges":@(panelChanges), @"active":@(NSApp.active),
         @"activated":@(activations), @"visible":@(workspaceWindow.visible), @"key":@(workspaceWindow.keyWindow),
         @"panel":@(controller.panel.visible), @"count":controller.state[@"counts"][0],
         @"width":@(b.bounds.size.width), @"task":controller.state[@"main"][@"id"]};
@@ -36,11 +42,17 @@ static void sampleOpened(int retries) {
 }
 static void observeUpdate(void) {
     if(!controller || !controller.state) return;
-    NSInteger step=++sampleNumber;
+    static NSInteger sampleNumber;
+    NSInteger version=[controller.state[@"version"] integerValue];
+    if (!initialVersion) initialVersion=version;
+    NSInteger step=version-initialVersion+1;
+    if (step<=sampleNumber) return;
+    sampleNumber=step;
     if(step==1) {
         for(NSWindow *w in NSApp.windows) if([w.title hasPrefix:@"PlanBuoy ·"]) workspaceWindow=w;
-        if (!workspaceWindow) {
-            --sampleNumber;
+        // Finish the initial foreground launch before measuring background reports.
+        if (!workspaceWindow.visible || !workspaceWindow.keyWindow || !NSApp.active) {
+            sampleNumber=0;
             afterUI(^{observeUpdate();});
             return;
         }
@@ -51,6 +63,18 @@ static void observeUpdate(void) {
     }
     afterUI(^{
         sample([NSString stringWithFormat:@"%ld.json",(long)step]);
+        if (step==4) {
+            for (NSView *v in controller.stack.subviews) {
+                if (![v isKindOfClass:PBHit.class]) continue;
+                PBHit *hit=(PBHit *)v;
+                if (![hit.route isEqual:@"task"] || ![hit.value isEqual:@"test-B4"]) continue;
+                NSString *route=[NSString stringWithFormat:@"%@ %@",hit.route,hit.value];
+                [route writeToFile:outputFile(@"route") atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                [controller activate:hit];
+                sampleOpened(150);
+                return;
+            }
+        }
         if(step!=3) return;
         [controller present];
         afterUI(^{
@@ -60,23 +84,14 @@ static void observeUpdate(void) {
                 controller.state=view;
                 saveView(controller.panel.contentView,[theme stringByAppendingString:@".png"]);
             }
-            for(NSView *v in controller.stack.subviews) {
-                if([v isKindOfClass:PBHit.class] && [v.accessibilityLabel isEqual:@"查看待确认任务"]) {
-                    PBHit *link=(PBHit*)v;
-                    NSString *target=[NSString stringWithFormat:@"%@ %@",link.route,link.value];
-                    [target writeToFile:outputFile(@"single") atomically:YES encoding:NSUTF8StringEncoding error:nil];
-                }
+            for (NSView *v in controller.stack.subviews) {
+                if (![v isKindOfClass:PBHit.class]) continue;
+                PBHit *link=(PBHit *)v;
+                if (![link.route isEqual:@"review"] || ![link.value isEqual:@"test-B4"]) continue;
+                NSString *target=[NSString stringWithFormat:@"%@ %@",link.route,link.value];
+                [target writeToFile:outputFile(@"single") atomically:YES encoding:NSUTF8StringEncoding error:nil];
             }
-            for(NSView *v in controller.stack.subviews) {
-                if(![v isKindOfClass:PBHit.class])continue;
-                PBHit *hit=(PBHit*)v;
-                if(![hit.accessibilityLabel hasPrefix:@"查看待确认任务 · "])continue;
-                NSString *route=[NSString stringWithFormat:@"%@ %@",hit.route,hit.value];
-                [route writeToFile:outputFile(@"route") atomically:YES encoding:NSUTF8StringEncoding error:nil];
-                [controller activate:hit];
-                sampleOpened(150);
-                return;
-            }
+            sample(@"presented.json");
         });
     });
 }

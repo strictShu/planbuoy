@@ -45,12 +45,13 @@ static void PBDispatch(NSString *kind, NSString *value) {
 @property(nonatomic,strong) NSTextField *capture;
 @property(nonatomic,strong) NSTextField *hint;
 @property(nonatomic,strong) id localMonitor, outsideMonitor;
+@property(nonatomic,strong) NSTimer *roundTimer;
 @property(nonatomic) BOOL saving;
 @property(nonatomic) NSUInteger notice;
 @end
 
 static const CGFloat width=354;
-static const CGFloat height=366;
+static const CGFloat height=442;
 static PBController *controller;
 static NSDictionary *pending;
 static NSColor *tone(NSString *status) {
@@ -76,7 +77,6 @@ static NSImage *symbol(NSString *name, CGFloat size) {
         }
         b.image=mark ?: symbol(@"water.waves",16);
         b.font=[NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold];
-        b.toolTip=@"PlanBuoy · 续行";
         [b setAccessibilityLabel:@"PlanBuoy 续行"];
         b.target=self;
         b.action=@selector(toggle:);
@@ -97,7 +97,6 @@ static NSImage *symbol(NSString *name, CGFloat size) {
         b.imagePosition=count?NSImageLeft:NSImageOnly;
         _item.length=count?NSVariableStatusItemLength:NSSquareStatusItemLength;
         NSString *label=count?[NSString stringWithFormat:@"PlanBuoy · %ld 项等我确认",(long)count]:@"PlanBuoy · 续行";
-        b.toolTip=label;
         b.accessibilityLabel=label;
     }
     if (_panel.isVisible) {
@@ -126,7 +125,7 @@ static NSImage *symbol(NSString *name, CGFloat size) {
     _stack.layer.cornerRadius=16;
     _stack.layer.masksToBounds=YES;
     _panel.contentView=_stack;
-    _capture=[[NSTextField alloc] initWithFrame:NSMakeRect(47,284,246,24)];
+    _capture=[[NSTextField alloc] initWithFrame:NSMakeRect(47,360,246,24)];
     _capture.font=[NSFont systemFontOfSize:13];
     _capture.placeholderString=@"记下插单或灵感…";
     _capture.accessibilityLabel=@"快速记录到收集箱";
@@ -156,7 +155,6 @@ static NSImage *symbol(NSString *name, CGFloat size) {
     field.frame=rect;
     field.lineBreakMode=NSLineBreakByTruncatingTail;
     field.maximumNumberOfLines=1;
-    field.toolTip=value;
     [_stack addSubview:field];
     return field;
 }
@@ -172,7 +170,6 @@ static NSImage *symbol(NSString *name, CGFloat size) {
     button.title=@"";
     button.route=route;
     button.value=value;
-    button.toolTip=title;
     button.accessibilityLabel=title;
     button.target=self;
     button.action=@selector(activate:);
@@ -206,9 +203,9 @@ static NSImage *symbol(NSString *name, CGFloat size) {
     [self hit:@"开发路线" rect:NSMakeRect(234,7,67,32) route:@"route" value:main[@"route"]?:@""];
     [self icon:@"gearshape" x:310 y:12 size:14 color:muted];
     [self hit:@"偏好设置" rect:NSMakeRect(305,7,32,32) route:@"settings" value:@""];
-    [self surface:NSMakeRect(12,45,330,101) fill:[fg colorWithAlphaComponent:night?.08:.055] radius:16];
+    [self surface:NSMakeRect(12,45,330,177) fill:[fg colorWithAlphaComponent:night?.08:.055] radius:16];
     [self icon:@"pin.fill" x:20 y:53 size:10 color:accent];
-    NSString *label=main?[NSString stringWithFormat:@"当前主线  ·  %@%@",main[@"project"],[main[@"demo"] boolValue]?@"  ·  示例":@""]:@"当前主线";
+    NSString *label=main?[NSString stringWithFormat:@"%@  ·  %@%@",main[@"label"],main[@"project"],[main[@"demo"] boolValue]?@"  ·  示例":@""]:@"当前工作";
     if (main[@"step"]) {
         [self text:label rect:NSMakeRect(44,56,135,17) size:11 heavy:YES color:accent];
         NSTextField *step=[self text:main[@"step"] rect:NSMakeRect(180,56,55,17) size:11 heavy:YES color:accent];
@@ -224,68 +221,63 @@ static NSImage *symbol(NSString *name, CGFloat size) {
         NSTextField *status=[self text:main[@"status"] rect:NSMakeRect(244,56,83,17) size:11 heavy:YES color:accent];
         status.alignment=NSTextAlignmentRight;
     }
-    [self text:main[@"title"]?:@"还没有主线" rect:NSMakeRect(26,77,267,23) size:15 heavy:YES color:fg];
-    NSTextField *next=[self text:main[@"next"]?:@"接入后，对话进展会显示在这里。" rect:NSMakeRect(26,101,301,38) size:13 heavy:NO color:[fg colorWithAlphaComponent:.79]];
-    // Balance a short two-clause instruction at a natural pause when possible.
-    NSString *line=next.stringValue;
-    NSDictionary *attrs=@{NSFontAttributeName:next.font};
-    CGFloat limit=next.bounds.size.width-5;
-    if (line.length<100 && [line sizeWithAttributes:attrs].width>limit) {
-        NSRange split=[line rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"，。；"]];
-        if (split.location!=NSNotFound) {
-            NSString *first=[line substringToIndex:NSMaxRange(split)];
-            NSString *second=[line substringFromIndex:NSMaxRange(split)];
-            if ([first sizeWithAttributes:attrs].width<limit && [second sizeWithAttributes:attrs].width<limit)
-                next.stringValue=[NSString stringWithFormat:@"%@\n%@",first,second];
-        }
+    [self text:main[@"title"]?:@"还没有当前工作" rect:NSMakeRect(26,77,267,23) size:15 heavy:YES color:fg];
+    NSMutableArray *meta=[NSMutableArray array];
+    if ([main[@"agent"] length]) [meta addObject:main[@"agent"]];
+    if ([main[@"stamp"] length]) [meta addObject:main[@"stamp"]];
+    [self text:[meta componentsJoinedByString:@"  ·  "] rect:NSMakeRect(26,102,301,18) size:11 heavy:NO color:muted];
+    NSString *note=main?main[@"note"]:@"接入后，对话进展会显示在这里。";
+    NSString *action=waiting?@"待确认":@"下一步";
+    NSString *next=[main[@"next"] length]?[NSString stringWithFormat:@"%@  %@",action,main[@"next"]]:@"";
+    for (int i=0;i<2;i++) {
+        NSTextField *line=[self text:i?next:note rect:NSMakeRect(26,125+i*45,301,41)
+                               size:13 heavy:NO color:i&&waiting?amber:(i?fg:muted)];
+        line.usesSingleLineMode=NO;
+        line.cell.wraps=YES;
+        line.maximumNumberOfLines=2;
+        line.lineBreakMode=NSLineBreakByWordWrapping;
+        line.cell.truncatesLastVisibleLine=YES;
     }
-    next.usesSingleLineMode=NO;
-    next.cell.wraps=YES;
-    next.maximumNumberOfLines=2;
-    next.lineBreakMode=NSLineBreakByWordWrapping;
-    next.cell.truncatesLastVisibleLine=YES;
-    BOOL openPlan=main[@"route"] && !waiting;
-    [self hit:waiting?[@"查看待确认任务 · " stringByAppendingString:main[@"title"]]:main[@"summary"]?:@"打开工作台"
-         rect:NSMakeRect(13,46,328,98) route:openPlan?@"route":main?@"task":@"open"
-        value:openPlan?main[@"route"]:main[@"id"]];
+    [self hit:main[@"title"]?:@"打开工作台" rect:NSMakeRect(13,46,328,175)
+         route:main?@"task":@"open" value:main[@"id"]];
     if(main){
         [self icon:@"doc.on.doc" x:302 y:77 size:14 color:accent];
-        [self hit:@"复制主线交接摘要" rect:NSMakeRect(294,71,37,31) route:@"copy" value:main[@"summary"]];
+        [self hit:@"复制此任务交接摘要" rect:NSMakeRect(294,71,37,31) route:@"copy" value:main[@"summary"]];
     }
     NSArray *titles=@[@"等我确认",@"进行中",@"已阻塞"];
     NSArray *glyphs=@[@"clock.fill",@"circle.lefthalf.filled",@"pause.circle.fill"];
     for(int i=0;i<3;i++){
         CGFloat x=15+i*110;
         NSString *status=titles[i];
-        [self icon:glyphs[i] x:x+1 y:157 size:12 color:tone(status)];
-        [self text:status rect:NSMakeRect(x+25,159,55,19) size:12 heavy:NO color:fg];
-        [self text:[_state[@"counts"][i] stringValue]?:@"0" rect:NSMakeRect(x+81,158,25,20) size:13 heavy:YES color:fg];
+        [self icon:glyphs[i] x:x+1 y:233 size:12 color:tone(status)];
+        [self text:status rect:NSMakeRect(x+25,235,55,19) size:12 heavy:NO color:fg];
+        [self text:[_state[@"counts"][i] stringValue]?:@"0" rect:NSMakeRect(x+81,234,25,20) size:13 heavy:YES color:fg];
         NSString *single=i==0?_state[@"singleReview"]:nil;
         NSString *hint=single?@"查看待确认任务":[NSString stringWithFormat:@"%@ · %@ 项",status,_state[@"counts"][i]?:@0];
-        [self hit:hint rect:NSMakeRect(x,152,104,32) route:i==0?@"review":@"status" value:single?:status];
+        [self hit:hint rect:NSMakeRect(x,228,104,32) route:i==0?@"review":@"status" value:single?:status];
     }
-    [self surface:NSMakeRect(21,190,312,1) fill:[fg colorWithAlphaComponent:.09] radius:0];
+    [self surface:NSMakeRect(21,266,312,1) fill:[fg colorWithAlphaComponent:.09] radius:0];
     NSArray *rows=_state[@"rows"];
     for(NSUInteger i=0;i<MIN(rows.count,2);i++){
-        CGFloat y=197+i*35;
+        CGFloat y=273+i*35;
         NSDictionary *row=rows[i];
         NSUInteger k=[titles indexOfObject:row[@"status"]];
         [self icon:k==NSNotFound?@"circle":glyphs[k] x:18 y:y+5 size:12 color:tone(row[@"status"])];
         [self text:row[@"title"] rect:NSMakeRect(46,y+6,190,21) size:13 heavy:NO color:fg];
-        NSTextField *who=[self text:row[@"agent"] rect:NSMakeRect(240,y+7,65,19) size:11 heavy:NO color:muted];
+        NSTextField *who=[self text:[row[@"tag"] length]?row[@"tag"]:row[@"agent"] rect:NSMakeRect(240,y+7,65,19) size:11 heavy:NO color:muted];
         who.alignment=NSTextAlignmentRight;
         [self icon:@"chevron.right" x:309 y:y+5 size:10 color:muted];
         [self hit:row[@"title"] rect:NSMakeRect(13,y,328,33) route:@"task" value:row[@"id"]];
     }
-    if(!rows.count)[self text:@"没有其他待处理事项" rect:NSMakeRect(25,217,291,24) size:13 heavy:NO color:muted];
-    [self surface:NSMakeRect(13,272,328,41) fill:[fg colorWithAlphaComponent:.066] radius:13];
-    [self icon:@"plus.circle" x:20 y:282 size:15 color:muted];
-    [self icon:@"return" x:305 y:282 size:13 color:muted];
-    [self hit:@"记入收集箱" rect:NSMakeRect(298,274,38,37) route:@"add" value:@""];
-    _hint=[self text:_saving?@"正在保存…":@"回车存入收集箱" rect:NSMakeRect(23,330,187,20) size:11 heavy:NO color:muted];
-    [self text:@"打开工作台" rect:NSMakeRect(243,328,70,21) size:12 heavy:YES color:accent];
-    [self icon:@"arrow.up.right" x:309 y:325 size:11 color:accent];
-    [self hit:@"打开工作台" rect:NSMakeRect(233,320,105,33) route:@"open" value:@""];
+    if(!rows.count)[self text:@"没有其他待处理事项" rect:NSMakeRect(25,293,291,24) size:13 heavy:NO color:muted];
+    [self surface:NSMakeRect(13,348,328,41) fill:[fg colorWithAlphaComponent:.066] radius:13];
+    [self icon:@"plus.circle" x:20 y:358 size:15 color:muted];
+    [self icon:@"return" x:305 y:358 size:13 color:muted];
+    [self hit:@"记入收集箱" rect:NSMakeRect(298,350,38,37) route:@"add" value:@""];
+    _hint=[self text:_saving?@"正在保存…":@"回车存入收集箱" rect:NSMakeRect(23,406,187,20) size:11 heavy:NO color:muted];
+    [self text:@"打开工作台" rect:NSMakeRect(243,404,70,21) size:12 heavy:YES color:accent];
+    [self icon:@"arrow.up.right" x:309 y:401 size:11 color:accent];
+    [self hit:@"打开工作台" rect:NSMakeRect(233,396,105,33) route:@"open" value:@""];
     [_stack sortSubviewsUsingFunction:compareViews context:(__bridge void*)_capture];
 }
 static NSComparisonResult compareViews(NSView *a,NSView *b,void *context){
@@ -337,6 +329,8 @@ static NSComparisonResult compareViews(NSView *a,NSView *b,void *context){
     if(_outsideMonitor)[NSEvent removeMonitor:_outsideMonitor];
     if(_localMonitor)[NSEvent removeMonitor:_localMonitor];
     _outsideMonitor=nil;_localMonitor=nil;
+    [_roundTimer invalidate];
+    _roundTimer=nil;
     [_panel orderOut:nil];
     [_item.button highlight:NO];
 }
@@ -353,6 +347,11 @@ static NSComparisonResult compareViews(NSView *a,NSView *b,void *context){
 }
 - (void)present {
     [self prepare];
+    PBDispatch(@"round", @"");
+    [_roundTimer invalidate];
+    _roundTimer=[NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
+        PBDispatch(@"round", @"");
+    }];
     [self render];
     [self position];
     BOOL fade=!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
