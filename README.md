@@ -42,6 +42,18 @@ The preview enables local CLI access by default. Processes running under your ma
 
 ## Development
 
+Start in `src/features/<feature>/` for UI changes. For example, the handoff UI lives in `src/features/continuity/` and its interruption and return rules live in `internal/continuity/`.
+
+| Responsibility | Location |
+| --- | --- |
+| App composition and lifecycle | `src/App.vue`, `src/app/` |
+| Shared state and save transactions | `src/stores/` |
+| Vue calls to the desktop app | `src/services/desktop.ts` |
+| Wails, CLI and native menu entry points | Go and platform files at the repository root |
+| Menu bar work summaries | `internal/menu/` |
+| Handoffs, evidence, knowledge and input validation | `internal/continuity/`, `internal/evidence/`, `internal/knowledge/`, `internal/validation/` |
+| SQLite snapshots | `internal/storage/` |
+
 Run `npm run dev` for a browser preview with separate local storage. Build the frontend before running Go tests because the Go package embeds `dist/`.
 
 ```sh

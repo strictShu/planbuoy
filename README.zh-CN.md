@@ -69,7 +69,26 @@ PB="./build/PlanBuoy Preview 0.9.2.app/Contents/MacOS/PlanBuoy"
 
 ## 开发和打包
 
-打包脚本先做类型检查和前端构建，再嵌入资源、编译和本机签名。按本机架构构建。开发预览用 `npm run dev -- --port 5199`，在浏览器中使用独立的 localStorage。执行 `npm run build` 后可用 `go test .` 验证存储逻辑。
+按功能查找代码。以「工作接续」为例，界面在 `src/features/continuity/`，决定插单和返回位置的规则在 `internal/continuity/`。
+
+| 改动范围 | 代码位置 |
+| --- | --- |
+| 页面组件、业务交互和样式 | `src/features/<功能>/` |
+| 页面组装与应用生命周期 | `src/App.vue`、`src/app/` |
+| 共享状态、保存与版本冲突 | `src/stores/` |
+| Vue 调用桌面接口 | `src/services/desktop.ts` |
+| Wails、CLI 与系统菜单入口 | 根目录的 Go 和平台文件 |
+| 菜单栏工作摘要 | `internal/menu/` |
+| 接续、验证记录、知识库和公共校验 | `internal/continuity/`、`internal/evidence/`、`internal/knowledge/`、`internal/validation/` |
+| SQLite 快照读写 | `internal/storage/` |
+
+开发预览用 `npm run dev -- --port 5199`，浏览器使用独立的 localStorage。打包脚本依次运行以下检查，全部通过后按本机架构编译并签名。Go 会嵌入前端构建生成的 `dist/`。
+
+```sh
+npm test
+npm run build
+go test ./...
+```
 
 在 macOS 上完成构建后运行 `python3 tests/native_menu.py`，在临时目录编译带有检查逻辑的测试副本。脚本使用独立数据库，自动关闭测试主窗口、连续汇报、打开任务、重启并检查提醒。测试时会短暂显示测试窗口。
 
